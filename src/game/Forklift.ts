@@ -1,8 +1,8 @@
 import * as THREE from 'three'
 
 export type VehicleInput = {
-  throttle: number
-  steering: number
+  moveX: number
+  moveY: number
 }
 
 export type VehicleBounds = {
@@ -12,17 +12,17 @@ export type VehicleBounds = {
   maxZ: number
 }
 
-/** Arcade forklift controller. Local forward is negative Z. `forkLiftGroup` is reserved for lifting. */
+/** Direct-drive arcade forklift. Input Y maps to world -Z; its local forward remains negative Z. */
 export class Forklift {
   readonly group = new THREE.Group()
   readonly forkLiftGroup = new THREE.Group()
-  readonly maxForwardSpeed = 4.5
-  readonly maxReverseSpeed = 3
-  readonly acceleration = 7.5
-  readonly deceleration = 10
-  readonly steeringRate = THREE.MathUtils.degToRad(125)
+  readonly maxMoveSpeed = 4.6
+  readonly acceleration = 10
+  readonly deceleration = 13
+  readonly facingSharpness = 11
 
-  private currentSpeed = 0
+  private velocityX = 0
+  private velocityZ = 0
   private readonly wheelRollers: THREE.Group[] = []
   private readonly frontWheelPivots: THREE.Group[] = []
 
@@ -58,19 +58,36 @@ export class Forklift {
   }
 
   update(deltaTime: number, input: VehicleInput, bounds: VehicleBounds): void {
-    const throttle = THREE.MathUtils.clamp(input.throttle, -1, 1)
-    const steering = THREE.MathUtils.clamp(input.steering, -1, 1)
-    const targetSpeed = throttle >= 0 ? throttle * this.maxForwardSpeed : throttle * this.maxReverseSpeed
-    this.currentSpeed = THREE.MathUtils.damp(this.currentSpeed, targetSpeed, throttle === 0 ? this.deceleration : this.acceleration, deltaTime)
-    if (Math.abs(this.currentSpeed) < 0.01 && throttle === 0) this.currentSpeed = 0
+    let moveX = THREE.MathUtils.clamp(input.moveX, -1, 1)
+    let moveY = THREE.MathUtils.clamp(input.moveY, -1, 1)
+    const inputLength = Math.hypot(moveX, moveY)
+    if (inputLength > 1) {
+      moveX /= inputLength
+      moveY /= inputLength
+    }
 
-    const speedMagnitude = Math.abs(this.currentSpeed)
-    const steeringEffect = 0.12 + 0.88 * Math.min(speedMagnitude / 1.1, 1)
-    const direction = this.currentSpeed < 0 ? -1 : 1
-    this.group.rotation.y -= steering * this.steeringRate * steeringEffect * direction * deltaTime
+    const hasMovementInput = inputLength > 0.04
+    const targetVelocityX = hasMovementInput ? moveX * this.maxMoveSpeed : 0
+    const targetVelocityZ = hasMovementInput ? -moveY * this.maxMoveSpeed : 0
+    const velocitySharpness = hasMovementInput ? this.acceleration : this.deceleration
+    this.velocityX = THREE.MathUtils.damp(this.velocityX, targetVelocityX, velocitySharpness, deltaTime)
+    this.velocityZ = THREE.MathUtils.damp(this.velocityZ, targetVelocityZ, velocitySharpness, deltaTime)
+    if (!hasMovementInput && Math.hypot(this.velocityX, this.velocityZ) < 0.01) {
+      this.velocityX = 0
+      this.velocityZ = 0
+    }
 
-    const attemptedX = this.group.position.x - Math.sin(this.group.rotation.y) * this.currentSpeed * deltaTime
-    const attemptedZ = this.group.position.z - Math.cos(this.group.rotation.y) * this.currentSpeed * deltaTime
+    let visualSteering = 0
+    if (hasMovementInput) {
+      const targetYaw = Math.atan2(-moveX, moveY)
+      const yawDelta = THREE.MathUtils.euclideanModulo(targetYaw - this.group.rotation.y + Math.PI, Math.PI * 2) - Math.PI
+      this.group.rotation.y += yawDelta * (1 - Math.exp(-this.facingSharpness * deltaTime))
+      visualSteering = THREE.MathUtils.clamp(yawDelta * 0.45, -THREE.MathUtils.degToRad(15), THREE.MathUtils.degToRad(15))
+    }
+    for (const pivot of this.frontWheelPivots) pivot.rotation.y = THREE.MathUtils.damp(pivot.rotation.y, visualSteering, 14, deltaTime)
+
+    const attemptedX = this.group.position.x + this.velocityX * deltaTime
+    const attemptedZ = this.group.position.z + this.velocityZ * deltaTime
     const nextX = THREE.MathUtils.clamp(attemptedX, bounds.minX, bounds.maxX)
     const nextZ = THREE.MathUtils.clamp(attemptedZ, bounds.minZ, bounds.maxZ)
     const movedX = nextX - this.group.position.x
@@ -78,16 +95,14 @@ export class Forklift {
     this.group.position.x = nextX
     this.group.position.z = nextZ
 
-    const movedDistance = Math.hypot(movedX, movedZ) * direction
-    if (movedDistance !== 0) {
-      const roll = -movedDistance / 0.34
-      for (const wheel of this.wheelRollers) wheel.rotation.x += roll
-    } else if (attemptedX !== nextX && attemptedZ !== nextZ) {
-      this.currentSpeed = 0
+    const traveledDistance = Math.hypot(movedX, movedZ)
+    if (traveledDistance > 0) {
+      const forwardDistance = movedX * -Math.sin(this.group.rotation.y) + movedZ * -Math.cos(this.group.rotation.y)
+      const rollDirection = Math.sign(forwardDistance) || 1
+      for (const wheel of this.wheelRollers) wheel.rotation.x -= traveledDistance * rollDirection / 0.34
     }
-
-    const visualSteering = -steering * THREE.MathUtils.degToRad(30) * Math.min(speedMagnitude / 0.7, 1)
-    for (const pivot of this.frontWheelPivots) pivot.rotation.y = visualSteering
+    if (attemptedX !== nextX) this.velocityX = 0
+    if (attemptedZ !== nextZ) this.velocityZ = 0
   }
 
   private addFork(x: number, material: THREE.Material): void {

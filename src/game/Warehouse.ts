@@ -1,37 +1,44 @@
 import * as THREE from 'three'
 
-// Floor edges are ±8 × ±11; these values leave a forklift-width safety margin.
-export const warehouseBounds = { minX: -6.8, maxX: 6.8, minZ: -9.4, maxZ: 8.4 }
+// A slightly tighter 10.5 × 13.2 m usable arena within a modest visual floor margin.
+export const warehouseBounds = { minX: -5.25, maxX: 5.25, minZ: -7, maxZ: 6.2 }
 
-/** Compact 16 m × 22 m warehouse: one world unit is approximately one metre. */
+/** Compact 12.4 m × 15.6 m warehouse, preserving the v0.1 industrial composition. */
 export class Warehouse {
   readonly group = new THREE.Group()
+  private readonly portraitCutaway: THREE.Object3D[] = []
 
   constructor() {
     const floorMaterial = new THREE.MeshStandardMaterial({ color: 0x616b70, roughness: 0.9, metalness: 0.05 })
     const wallMaterial = new THREE.MeshStandardMaterial({ color: 0x8c9699, roughness: 0.95 })
     const steelMaterial = new THREE.MeshStandardMaterial({ color: 0x2f3b43, roughness: 0.6, metalness: 0.7 })
     const markingMaterial = new THREE.MeshStandardMaterial({ color: 0xc8b771, roughness: 0.8 })
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(16, 22), floorMaterial)
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(12.4, 15.6), floorMaterial)
+    floor.position.z = -0.3
     floor.rotation.x = -Math.PI / 2
     floor.receiveShadow = true
     this.group.add(floor)
 
-    // Open-front composition preserves a clean view into the playable arena.
-    this.addBox(16, 6.6, 0.35, 0, 3.3, -11, wallMaterial, true)
-    this.addBox(0.35, 4.4, 15, -8, 2.2, -3.5, wallMaterial, true)
-    for (const x of [-7.55, -2.6, 2.6, 7.55]) this.addBox(0.38, 6.6, 0.38, x, 3.3, -10.72, steelMaterial, true)
-    for (const z of [-8.2, -2.2, 3.8]) {
-      this.addBox(0.42, 5.8, 0.42, -7.72, 2.9, z, steelMaterial, true)
-      this.addBox(0.42, 5.8, 0.42, 7.72, 2.9, z, steelMaterial, true)
+    this.addBox(12.4, 6.6, 0.35, 0, 3.3, -8.1, wallMaterial, true)
+    this.addBox(0.35, 4.4, 10.5, -6.2, 2.2, -2.85, wallMaterial, true)
+    for (const x of [-5.75, -1.9, 1.9, 5.75]) this.addBox(0.38, 6.6, 0.38, x, 3.3, -7.82, steelMaterial, true)
+    for (const z of [-5.8, -0.8, 4.2]) {
+      this.addBox(0.42, 5.8, 0.42, -5.92, 2.9, z, steelMaterial, true)
+      const rightColumn = this.addBox(0.42, 5.8, 0.42, 5.92, 2.9, z, steelMaterial, true)
+      if (z === 4.2 || z === -0.8) this.portraitCutaway.push(rightColumn)
     }
-    this.addBox(15.7, 0.34, 0.34, 0, 6.05, -10.72, steelMaterial, true)
-    this.addBox(15.7, 0.28, 0.28, 0, 5.2, -10.54, steelMaterial, true)
-    this.addBox(0.28, 0.28, 15, -7.72, 5.55, -3.5, steelMaterial, true)
-    this.addBox(0.28, 0.28, 15, 7.72, 5.55, -3.5, steelMaterial, true)
-    this.addMarking(-3.9, -4.5, 0.12, 5.2, markingMaterial)
-    this.addMarking(-3.9, 3.3, 0.12, 3.8, markingMaterial)
-    this.addMarking(4.8, -5.8, 0.12, 4.5, markingMaterial)
+    this.addBox(12.1, 0.34, 0.34, 0, 6.05, -7.82, steelMaterial, true)
+    this.addBox(12.1, 0.28, 0.28, 0, 5.2, -7.64, steelMaterial, true)
+    this.addBox(0.28, 0.28, 10.5, -5.92, 5.55, -2.55, steelMaterial, true)
+    this.portraitCutaway.push(this.addBox(0.28, 0.28, 10.5, 5.92, 5.55, -2.55, steelMaterial, true))
+    this.addMarking(-3.1, -3.1, 0.12, 4.2, markingMaterial)
+    this.addMarking(-3.1, 3.1, 0.12, 2.8, markingMaterial)
+    this.addMarking(3.8, -4.2, 0.12, 3.7, markingMaterial)
+  }
+
+  /** Hides only the nearest camera-side frame pieces for the portrait dollhouse view. */
+  setPortraitCutaway(enabled: boolean): void {
+    for (const piece of this.portraitCutaway) piece.visible = !enabled
   }
 
   private addMarking(x: number, z: number, width: number, depth: number, material: THREE.Material): void {
@@ -40,11 +47,12 @@ export class Warehouse {
     this.group.add(marking)
   }
 
-  private addBox(width: number, height: number, depth: number, x: number, y: number, z: number, material: THREE.Material, castsShadow: boolean): void {
+  private addBox(width: number, height: number, depth: number, x: number, y: number, z: number, material: THREE.Material, castsShadow: boolean): THREE.Mesh {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), material)
     mesh.position.set(x, y, z)
     mesh.castShadow = castsShadow
     mesh.receiveShadow = true
     this.group.add(mesh)
+    return mesh
   }
 }

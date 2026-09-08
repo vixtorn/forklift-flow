@@ -2,16 +2,17 @@ import * as THREE from 'three'
 import './style.css'
 import { Forklift, type VehicleInput } from './game/Forklift'
 import { Warehouse, warehouseBounds } from './game/Warehouse'
+import { VirtualJoystick } from './input/VirtualJoystick'
 
 const app = document.querySelector<HTMLDivElement>('#app')!
 const scene = new THREE.Scene()
 scene.background = new THREE.Color(0x77818a)
-scene.fog = new THREE.Fog(0x77818a, 22, 38)
+scene.fog = new THREE.Fog(0x77818a, 28, 44)
 
-const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 60)
-camera.position.set(12, 12.5, 15)
-const cameraOffset = new THREE.Vector3(12, 12.5, 12.9)
-const lookOffset = new THREE.Vector3(0, 0.7, -4.1)
+const camera = new THREE.PerspectiveCamera(47, 1, 0.1, 60)
+const cameraOffset = new THREE.Vector3()
+const lookOffset = new THREE.Vector3()
+const cameraFollowPosition = new THREE.Vector3()
 const cameraTargetPosition = new THREE.Vector3()
 const cameraLookTarget = new THREE.Vector3()
 
@@ -22,7 +23,8 @@ renderer.shadowMap.type = THREE.PCFShadowMap
 renderer.outputColorSpace = THREE.SRGBColorSpace
 app.appendChild(renderer.domElement)
 
-scene.add(new Warehouse().group)
+const warehouse = new Warehouse()
+scene.add(warehouse.group)
 const forklift = new Forklift()
 forklift.group.position.set(0, 0, 2.1)
 forklift.group.rotation.y = 0.12
@@ -33,17 +35,18 @@ const keyLight = new THREE.DirectionalLight(0xfff1d4, 3.1)
 keyLight.position.set(-7, 13, 8)
 keyLight.castShadow = true
 keyLight.shadow.mapSize.set(1024, 1024)
-keyLight.shadow.camera.left = -12
-keyLight.shadow.camera.right = 12
-keyLight.shadow.camera.top = 12
-keyLight.shadow.camera.bottom = -12
+keyLight.shadow.camera.left = -10
+keyLight.shadow.camera.right = 10
+keyLight.shadow.camera.top = 10
+keyLight.shadow.camera.bottom = -10
 keyLight.shadow.camera.near = 1
 keyLight.shadow.camera.far = 30
 keyLight.shadow.bias = -0.0005
 scene.add(keyLight)
 
+const joystick = new VirtualJoystick(app)
 const pressedKeys = new Set<string>()
-const input: VehicleInput = { throttle: 0, steering: 0 }
+const input: VehicleInput = { moveX: 0, moveY: 0 }
 const movementKeys = new Set(['KeyW', 'KeyS', 'KeyA', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'])
 window.addEventListener('keydown', (event) => {
   if (movementKeys.has(event.code)) event.preventDefault()
@@ -56,19 +59,40 @@ window.addEventListener('keyup', (event) => {
 window.addEventListener('blur', () => pressedKeys.clear())
 
 function updateInput(): void {
-  input.throttle = (pressedKeys.has('KeyW') || pressedKeys.has('ArrowUp') ? 1 : 0) - (pressedKeys.has('KeyS') || pressedKeys.has('ArrowDown') ? 1 : 0)
-  input.steering = (pressedKeys.has('KeyD') || pressedKeys.has('ArrowRight') ? 1 : 0) - (pressedKeys.has('KeyA') || pressedKeys.has('ArrowLeft') ? 1 : 0)
+  if (joystick.active) {
+    input.moveX = joystick.input.moveX
+    input.moveY = joystick.input.moveY
+    return
+  }
+  input.moveX = (pressedKeys.has('KeyD') || pressedKeys.has('ArrowRight') ? 1 : 0) - (pressedKeys.has('KeyA') || pressedKeys.has('ArrowLeft') ? 1 : 0)
+  input.moveY = (pressedKeys.has('KeyW') || pressedKeys.has('ArrowUp') ? 1 : 0) - (pressedKeys.has('KeyS') || pressedKeys.has('ArrowDown') ? 1 : 0)
+}
+
+function configureCamera(width: number, height: number): void {
+  const portrait = height > width
+  camera.fov = portrait ? 45 : 50
+  if (portrait) {
+    cameraOffset.set(10.5, 12, 11.8)
+    lookOffset.set(-0.55, 0.45, -3.5)
+  } else {
+    cameraOffset.set(13.5, 15.2, 16.5)
+    lookOffset.set(-0.7, 0.8, -2.8)
+  }
+  warehouse.setPortraitCutaway(portrait)
+  camera.aspect = width / height
+  camera.updateProjectionMatrix()
 }
 
 function resize(): void {
   const { clientWidth: width, clientHeight: height } = app
   renderer.setSize(width, height, false)
-  camera.aspect = width / height
-  camera.updateProjectionMatrix()
+  configureCamera(width, height)
 }
 
 window.addEventListener('resize', resize)
 resize()
+camera.position.copy(forklift.group.position).add(cameraOffset)
+camera.lookAt(forklift.group.position.x + lookOffset.x, lookOffset.y, forklift.group.position.z + lookOffset.z)
 
 let lastFrameTime = performance.now()
 function frame(now: number): void {
@@ -77,9 +101,12 @@ function frame(now: number): void {
   lastFrameTime = now
   updateInput()
   forklift.update(deltaTime, input, warehouseBounds)
-  cameraTargetPosition.copy(forklift.group.position).add(cameraOffset)
-  camera.position.lerp(cameraTargetPosition, 1 - Math.exp(-5 * deltaTime))
-  cameraLookTarget.copy(forklift.group.position).add(lookOffset)
+  cameraFollowPosition.copy(forklift.group.position)
+  cameraFollowPosition.x = THREE.MathUtils.clamp(cameraFollowPosition.x, -3, 3)
+  cameraFollowPosition.z = THREE.MathUtils.clamp(cameraFollowPosition.z, -5, 4)
+  cameraTargetPosition.copy(cameraFollowPosition).add(cameraOffset)
+  camera.position.lerp(cameraTargetPosition, 1 - Math.exp(-5.5 * deltaTime))
+  cameraLookTarget.copy(cameraFollowPosition).add(lookOffset)
   camera.lookAt(cameraLookTarget)
   renderer.render(scene, camera)
 }
