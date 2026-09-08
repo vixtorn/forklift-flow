@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import type { StaticCollider } from './Collision'
 
 /** Static right-hand intake conveyor. Its far end feeds toward the central pickup end. */
 export class Conveyor {
@@ -24,6 +25,15 @@ export class Conveyor {
 
   getPickupWorldPosition(): THREE.Vector3 {
     return this.group.localToWorld(this.pickupPoint.clone())
+  }
+
+  getCollider(): StaticCollider {
+    return {
+      minX: this.group.position.x - this.width / 2 - 0.06,
+      maxX: this.group.position.x + this.width / 2 + 0.06,
+      minZ: this.group.position.z - this.length / 2,
+      maxZ: this.group.position.z + this.length / 2,
+    }
   }
 
   private addRoller(z: number, tire: THREE.Material, cap: THREE.Material): void {

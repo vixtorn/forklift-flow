@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import type { StaticCollider } from './Collision'
 
 export type VehicleInput = {
   moveX: number
@@ -20,6 +21,7 @@ export class Forklift {
   readonly acceleration = 10
   readonly deceleration = 13
   readonly facingSharpness = 11
+  readonly collisionRadius = 0.92
 
   private velocityX = 0
   private velocityZ = 0
@@ -57,7 +59,7 @@ export class Forklift {
     this.addMesh(new THREE.SphereGeometry(0.29, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), helmet, 0, 2.5, 0.27)
   }
 
-  update(deltaTime: number, input: VehicleInput, bounds: VehicleBounds): void {
+  update(deltaTime: number, input: VehicleInput, bounds: VehicleBounds, staticColliders: readonly StaticCollider[]): void {
     let moveX = THREE.MathUtils.clamp(input.moveX, -1, 1)
     let moveY = THREE.MathUtils.clamp(input.moveY, -1, 1)
     const inputLength = Math.hypot(moveX, moveY)
@@ -86,14 +88,30 @@ export class Forklift {
     }
     for (const pivot of this.frontWheelPivots) pivot.rotation.y = THREE.MathUtils.damp(pivot.rotation.y, visualSteering, 14, deltaTime)
 
-    const attemptedX = this.group.position.x + this.velocityX * deltaTime
-    const attemptedZ = this.group.position.z + this.velocityZ * deltaTime
+    const startX = this.group.position.x
+    const startZ = this.group.position.z
+    const attemptedX = startX + this.velocityX * deltaTime
     const nextX = THREE.MathUtils.clamp(attemptedX, bounds.minX, bounds.maxX)
+    const xBlocked = this.intersectsStaticCollider(nextX, startZ, staticColliders)
+    if (!xBlocked) {
+      this.group.position.x = nextX
+    }
+    if (attemptedX !== nextX || xBlocked) {
+      this.velocityX = 0
+    }
+
+    const attemptedZ = startZ + this.velocityZ * deltaTime
     const nextZ = THREE.MathUtils.clamp(attemptedZ, bounds.minZ, bounds.maxZ)
-    const movedX = nextX - this.group.position.x
-    const movedZ = nextZ - this.group.position.z
-    this.group.position.x = nextX
-    this.group.position.z = nextZ
+    const zBlocked = this.intersectsStaticCollider(this.group.position.x, nextZ, staticColliders)
+    if (!zBlocked) {
+      this.group.position.z = nextZ
+    }
+    if (attemptedZ !== nextZ || zBlocked) {
+      this.velocityZ = 0
+    }
+
+    const movedX = this.group.position.x - startX
+    const movedZ = this.group.position.z - startZ
 
     const traveledDistance = Math.hypot(movedX, movedZ)
     if (traveledDistance > 0) {
@@ -101,8 +119,19 @@ export class Forklift {
       const rollDirection = Math.sign(forwardDistance) || 1
       for (const wheel of this.wheelRollers) wheel.rotation.x -= traveledDistance * rollDirection / 0.34
     }
-    if (attemptedX !== nextX) this.velocityX = 0
-    if (attemptedZ !== nextZ) this.velocityZ = 0
+  }
+
+  private intersectsStaticCollider(circleX: number, circleZ: number, colliders: readonly StaticCollider[]): boolean {
+    const radiusSquared = this.collisionRadius * this.collisionRadius
+    for (let index = 0; index < colliders.length; index += 1) {
+      const collider = colliders[index]
+      const closestX = THREE.MathUtils.clamp(circleX, collider.minX, collider.maxX)
+      const closestZ = THREE.MathUtils.clamp(circleZ, collider.minZ, collider.maxZ)
+      const deltaX = circleX - closestX
+      const deltaZ = circleZ - closestZ
+      if (deltaX * deltaX + deltaZ * deltaZ < radiusSquared) return true
+    }
+    return false
   }
 
   private addFork(x: number, material: THREE.Material): void {

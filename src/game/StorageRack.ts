@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import type { StaticCollider } from './Collision'
 
 /** A readable 3 × 3 rack with stable anchors for the future crate-placement pass. */
 export class StorageRack {
@@ -40,6 +41,15 @@ export class StorageRack {
     const slot = this.slotAnchors[row]?.[column]
     if (!slot) throw new RangeError(`Storage rack slot ${row}, ${column} does not exist.`)
     return this.group.localToWorld(slot.clone())
+  }
+
+  getCollider(): StaticCollider {
+    return {
+      minX: this.group.position.x - this.width / 2 + 0.05,
+      maxX: this.group.position.x + this.width / 2 - 0.05,
+      minZ: this.group.position.z - this.depth / 2,
+      maxZ: this.group.position.z + this.depth / 2,
+    }
   }
 
   private addBox(width: number, height: number, depth: number, x: number, y: number, z: number, material: THREE.Material): void {

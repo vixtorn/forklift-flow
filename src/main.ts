@@ -55,6 +55,8 @@ const upgradeStation = new UpgradeStation()
 upgradeStation.group.position.set(-3.85, 0, 1.35)
 scene.add(upgradeStation.group)
 
+const staticColliders = [storageRack.getCollider(), conveyor.getCollider(), upgradeStation.getCollider()]
+
 const forklift = new Forklift()
 forklift.group.position.set(0, 0, 2.1)
 forklift.group.rotation.y = 0.12
@@ -174,7 +176,7 @@ function frame(now: number): void {
   lastFrameTime = now
 
   updateInput()
-  forklift.update(deltaTime, input, warehouseBounds)
+  forklift.update(deltaTime, input, warehouseBounds, staticColliders)
 
   renderer.render(scene, camera)
 }

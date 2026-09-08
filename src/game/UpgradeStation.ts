@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import type { StaticCollider } from './Collision'
 
 /** Small, non-interactive service/upgrade placeholder for the left side of the stage. */
 export class UpgradeStation {
@@ -24,6 +25,15 @@ export class UpgradeStation {
     this.addBox(0.11, 0.66, 0.11, 0.72, 0.43, -0.54, charcoal)
     this.addBox(0.52, 0.1, 0.11, 0.72, 0.72, -0.54, yellow)
     this.addBox(0.1, 0.42, 0.11, 0.53, 0.88, -0.54, yellow)
+  }
+
+  getCollider(): StaticCollider {
+    return {
+      minX: this.group.position.x - this.width / 2,
+      maxX: this.group.position.x + this.width / 2,
+      minZ: this.group.position.z - this.depth / 2,
+      maxZ: this.group.position.z + this.depth / 2,
+    }
   }
 
   private addBox(width: number, height: number, depth: number, x: number, y: number, z: number, material: THREE.Material): void {
