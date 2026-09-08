@@ -6,7 +6,8 @@ export const warehouseBounds = { minX: -5.25, maxX: 5.25, minZ: -7, maxZ: 6.2 }
 /** Compact 12.4 m × 15.6 m warehouse, preserving the v0.1 industrial composition. */
 export class Warehouse {
   readonly group = new THREE.Group()
-  private readonly portraitCutaway: THREE.Object3D[] = []
+  private readonly stageHidden: THREE.Object3D[] = []
+  private readonly stageOnly: THREE.Object3D[] = []
 
   constructor() {
     const floorMaterial = new THREE.MeshStandardMaterial({ color: 0x616b70, roughness: 0.9, metalness: 0.05 })
@@ -19,26 +20,31 @@ export class Warehouse {
     floor.receiveShadow = true
     this.group.add(floor)
 
-    this.addBox(12.4, 6.6, 0.35, 0, 3.3, -8.1, wallMaterial, true)
-    this.addBox(0.35, 4.4, 10.5, -6.2, 2.2, -2.85, wallMaterial, true)
-    for (const x of [-5.75, -1.9, 1.9, 5.75]) this.addBox(0.38, 6.6, 0.38, x, 3.3, -7.82, steelMaterial, true)
+    const backWall = this.addBox(12.4, 6.6, 0.35, 0, 3.3, -8.1, wallMaterial, true)
+    const sideWall = this.addBox(0.35, 4.4, 10.5, -6.2, 2.2, -2.85, wallMaterial, true)
+    const lowBackWall = this.addBox(12.4, 2.8, 0.36, 0, 1.4, -8.08, wallMaterial, true)
+    lowBackWall.visible = false
+    this.stageHidden.push(backWall, sideWall)
+    this.stageOnly.push(lowBackWall)
+    for (const x of [-5.75, -1.9, 1.9, 5.75]) this.stageHidden.push(this.addBox(0.38, 6.6, 0.38, x, 3.3, -7.82, steelMaterial, true))
     for (const z of [-5.8, -0.8, 4.2]) {
-      this.addBox(0.42, 5.8, 0.42, -5.92, 2.9, z, steelMaterial, true)
+      const leftColumn = this.addBox(0.42, 5.8, 0.42, -5.92, 2.9, z, steelMaterial, true)
       const rightColumn = this.addBox(0.42, 5.8, 0.42, 5.92, 2.9, z, steelMaterial, true)
-      if (z === 4.2 || z === -0.8) this.portraitCutaway.push(rightColumn)
+      if (z === 4.2 || z === -0.8) this.stageHidden.push(leftColumn, rightColumn)
     }
-    this.addBox(12.1, 0.34, 0.34, 0, 6.05, -7.82, steelMaterial, true)
-    this.addBox(12.1, 0.28, 0.28, 0, 5.2, -7.64, steelMaterial, true)
-    this.addBox(0.28, 0.28, 10.5, -5.92, 5.55, -2.55, steelMaterial, true)
-    this.portraitCutaway.push(this.addBox(0.28, 0.28, 10.5, 5.92, 5.55, -2.55, steelMaterial, true))
+    this.stageHidden.push(this.addBox(12.1, 0.34, 0.34, 0, 6.05, -7.82, steelMaterial, true))
+    this.stageHidden.push(this.addBox(12.1, 0.28, 0.28, 0, 5.2, -7.64, steelMaterial, true))
+    this.stageHidden.push(this.addBox(0.28, 0.28, 10.5, -5.92, 5.55, -2.55, steelMaterial, true))
+    this.stageHidden.push(this.addBox(0.28, 0.28, 10.5, 5.92, 5.55, -2.55, steelMaterial, true))
     this.addMarking(-3.1, -3.1, 0.12, 4.2, markingMaterial)
     this.addMarking(-3.1, 3.1, 0.12, 2.8, markingMaterial)
     this.addMarking(3.8, -4.2, 0.12, 3.7, markingMaterial)
   }
 
-  /** Hides only the nearest camera-side frame pieces for the portrait dollhouse view. */
-  setPortraitCutaway(enabled: boolean): void {
-    for (const piece of this.portraitCutaway) piece.visible = !enabled
+  /** Switches to the open dollhouse shell used by the bounded playable stage. */
+  setStagePresentation(enabled: boolean): void {
+    for (const piece of this.stageHidden) piece.visible = !enabled
+    for (const piece of this.stageOnly) piece.visible = enabled
   }
 
   private addMarking(x: number, z: number, width: number, depth: number, material: THREE.Material): void {

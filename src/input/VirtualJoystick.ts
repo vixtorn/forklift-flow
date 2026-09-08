@@ -44,9 +44,12 @@ export class VirtualJoystick {
   private onPointerDown = (event: PointerEvent): void => {
     if (this.activePointerId !== null) return
     event.preventDefault()
+    const bounds = this.zone.getBoundingClientRect()
+    const localX = event.clientX - bounds.left
+    const localY = event.clientY - bounds.top
     this.activePointerId = event.pointerId
-    this.centerX = this.clamp(event.clientX, this.baseDiameter / 2 + 16, window.innerWidth * 0.56 - 14)
-    this.centerY = this.clamp(event.clientY, this.baseDiameter / 2 + 16, window.innerHeight - this.baseDiameter / 2 - 22)
+    this.centerX = this.clamp(localX, this.baseDiameter / 2 + 16, bounds.width * 0.56 - 14)
+    this.centerY = this.clamp(localY, this.baseDiameter / 2 + 16, bounds.height - this.baseDiameter / 2 - 22)
     this.base.style.transform = `translate3d(${this.centerX - this.baseDiameter / 2}px, ${this.centerY - this.baseDiameter / 2}px, 0)`
     this.base.classList.add('is-active')
     this.zone.setPointerCapture(event.pointerId)
@@ -64,8 +67,9 @@ export class VirtualJoystick {
   }
 
   private updateFromPointer(event: PointerEvent): void {
-    const deltaX = event.clientX - this.centerX
-    const deltaY = event.clientY - this.centerY
+    const bounds = this.zone.getBoundingClientRect()
+    const deltaX = event.clientX - bounds.left - this.centerX
+    const deltaY = event.clientY - bounds.top - this.centerY
     const distance = Math.hypot(deltaX, deltaY)
     const clampedDistance = Math.min(distance, this.radius)
     const directionX = distance === 0 ? 0 : deltaX / distance
