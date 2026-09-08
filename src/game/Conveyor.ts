@@ -1,0 +1,51 @@
+import * as THREE from 'three'
+
+/** Static right-hand intake conveyor. Its far end feeds toward the central pickup end. */
+export class Conveyor {
+  readonly group = new THREE.Group()
+  readonly length = 4.2
+  readonly width = 1.4
+  readonly pickupPoint = new THREE.Vector3()
+
+  constructor() {
+    const charcoal = new THREE.MeshStandardMaterial({ color: 0x252e32, roughness: 0.72, metalness: 0.35 })
+    const belt = new THREE.MeshStandardMaterial({ color: 0x3f4a4e, roughness: 0.92, metalness: 0.06 })
+    const steel = new THREE.MeshStandardMaterial({ color: 0x718087, roughness: 0.44, metalness: 0.7 })
+    const marker = new THREE.MeshStandardMaterial({ color: 0xb9983a, roughness: 0.7, metalness: 0.12 })
+
+    this.addBox(this.width, 0.18, this.length, 0, 0.84, 0, belt)
+    for (const x of [-this.width / 2, this.width / 2]) this.addBox(0.1, 0.38, this.length + 0.2, x, 1.02, 0, steel)
+    for (const z of [-this.length / 2, this.length / 2]) this.addRoller(z, charcoal, steel)
+    for (const [x, z] of [[-0.48, -1.45], [0.48, -1.45], [-0.48, 1.45], [0.48, 1.45]]) this.addBox(0.14, 0.78, 0.14, x, 0.39, z, charcoal)
+    this.addBox(this.width + 0.26, 0.12, 0.3, 0, 0.93, -this.length / 2 - 0.1, steel)
+    this.addBox(0.44, 0.04, 0.58, 0, 0.96, -this.length / 2 - 0.34, marker)
+    this.pickupPoint.set(0, 0.96, -this.length / 2 - 0.42)
+  }
+
+  getPickupWorldPosition(): THREE.Vector3 {
+    return this.group.localToWorld(this.pickupPoint.clone())
+  }
+
+  private addRoller(z: number, tire: THREE.Material, cap: THREE.Material): void {
+    const roller = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, this.width + 0.12, 12), tire)
+    roller.rotation.z = Math.PI / 2
+    roller.position.set(0, 0.84, z)
+    roller.castShadow = true
+    roller.receiveShadow = true
+    this.group.add(roller)
+    for (const x of [-this.width / 2 - 0.08, this.width / 2 + 0.08]) {
+      const capMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.03, 10), cap)
+      capMesh.rotation.z = Math.PI / 2
+      capMesh.position.set(x, 0.84, z)
+      this.group.add(capMesh)
+    }
+  }
+
+  private addBox(width: number, height: number, depth: number, x: number, y: number, z: number, material: THREE.Material): void {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), material)
+    mesh.position.set(x, y, z)
+    mesh.castShadow = true
+    mesh.receiveShadow = true
+    this.group.add(mesh)
+  }
+}

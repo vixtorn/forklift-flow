@@ -3,6 +3,9 @@ import './style.css'
 import { Forklift, type VehicleInput } from './game/Forklift'
 import { Warehouse, warehouseBounds } from './game/Warehouse'
 import { VirtualJoystick } from './input/VirtualJoystick'
+import { StorageRack } from './game/StorageRack'
+import { Conveyor } from './game/Conveyor'
+import { UpgradeStation } from './game/UpgradeStation'
 
 const app = document.querySelector<HTMLDivElement>('#app')!
 
@@ -39,6 +42,18 @@ playableFrame.appendChild(renderer.domElement)
 
 const warehouse = new Warehouse()
 scene.add(warehouse.group)
+
+const storageRack = new StorageRack()
+storageRack.group.position.set(0, 0, -6.55)
+scene.add(storageRack.group)
+
+const conveyor = new Conveyor()
+conveyor.group.position.set(4.15, 0, 1.35)
+scene.add(conveyor.group)
+
+const upgradeStation = new UpgradeStation()
+upgradeStation.group.position.set(-3.85, 0, 1.35)
+scene.add(upgradeStation.group)
 
 const forklift = new Forklift()
 forklift.group.position.set(0, 0, 2.1)
