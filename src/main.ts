@@ -97,6 +97,12 @@ window.addEventListener('keydown', (event) => {
     event.preventDefault()
   }
   pressedKeys.add(event.code)
+
+  // Temporary v0.7 desktop test: simulate taking a crate until forklift pickup exists.
+  if (event.code === 'Space' && !event.repeat) {
+    event.preventDefault()
+    conveyor.takeWaitingCrate()
+  }
 })
 
 window.addEventListener('keyup', (event) => {
@@ -176,6 +182,7 @@ function frame(now: number): void {
   lastFrameTime = now
 
   updateInput()
+  conveyor.update(deltaTime)
   forklift.update(deltaTime, input, warehouseBounds, staticColliders)
 
   renderer.render(scene, camera)

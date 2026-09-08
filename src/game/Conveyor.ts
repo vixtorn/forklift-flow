@@ -1,5 +1,10 @@
 import * as THREE from 'three'
 import type { StaticCollider } from './Collision'
+import { Crate, type CrateType } from './Crate'
+
+type ConveyorState = 'idle' | 'moving' | 'waiting'
+
+const shipmentSequence: readonly CrateType[] = ['brown', 'brown', 'brown', 'red', 'brown', 'green', 'brown', 'blue', 'brown']
 
 /** Static right-hand intake conveyor. Its far end feeds toward the central pickup end. */
 export class Conveyor {
@@ -7,6 +12,14 @@ export class Conveyor {
   readonly length = 4.2
   readonly width = 1.4
   readonly pickupPoint = new THREE.Vector3()
+  readonly spawnAnchor = new THREE.Object3D()
+  readonly pickupAnchor = new THREE.Object3D()
+  readonly crateTravelSpeed = 1.6
+
+  private readonly rollers: THREE.Mesh[] = []
+  private state: ConveyorState = 'idle'
+  private activeCrate: Crate | null = null
+  private nextSequenceIndex = 0
 
   constructor() {
     const charcoal = new THREE.MeshStandardMaterial({ color: 0x252e32, roughness: 0.72, metalness: 0.35 })
@@ -20,11 +33,52 @@ export class Conveyor {
     for (const [x, z] of [[-0.48, -1.45], [0.48, -1.45], [-0.48, 1.45], [0.48, 1.45]]) this.addBox(0.14, 0.78, 0.14, x, 0.39, z, charcoal)
     this.addBox(this.width + 0.26, 0.12, 0.3, 0, 0.93, -this.length / 2 - 0.1, steel)
     this.addBox(0.44, 0.04, 0.58, 0, 0.96, -this.length / 2 - 0.34, marker)
-    this.pickupPoint.set(0, 0.96, -this.length / 2 - 0.42)
+    const crateCenterY = 1.38
+    this.spawnAnchor.position.set(0, crateCenterY, this.length / 2 - 0.24)
+    this.pickupAnchor.position.set(0, crateCenterY, -this.length / 2 - 0.42)
+    this.pickupPoint.copy(this.pickupAnchor.position)
+    this.group.add(this.spawnAnchor, this.pickupAnchor)
   }
 
   getPickupWorldPosition(): THREE.Vector3 {
-    return this.group.localToWorld(this.pickupPoint.clone())
+    return this.pickupAnchor.getWorldPosition(new THREE.Vector3())
+  }
+
+  getSpawnWorldPosition(): THREE.Vector3 {
+    return this.spawnAnchor.getWorldPosition(new THREE.Vector3())
+  }
+
+  getWaitingCrate(): Crate | null {
+    return this.state === 'waiting' ? this.activeCrate : null
+  }
+
+  hasWaitingCrate(): boolean {
+    return this.state === 'waiting' && this.activeCrate !== null
+  }
+
+  /** Transfers ownership of the waiting crate without disposing its render objects. */
+  takeWaitingCrate(): Crate | null {
+    if (!this.hasWaitingCrate() || !this.activeCrate) return null
+    const crate = this.activeCrate
+    this.group.remove(crate.group)
+    this.activeCrate = null
+    this.state = 'idle'
+    return crate
+  }
+
+  update(deltaTime: number): void {
+    for (let index = 0; index < this.rollers.length; index += 1) this.rollers[index].rotation.x += deltaTime * 5
+    if (this.state === 'idle') this.spawnNextCrate()
+    if (this.state !== 'moving' || !this.activeCrate) return
+
+    const targetZ = this.pickupAnchor.position.z
+    const nextZ = this.activeCrate.group.position.z - this.crateTravelSpeed * deltaTime
+    if (nextZ <= targetZ) {
+      this.activeCrate.group.position.z = targetZ
+      this.state = 'waiting'
+      return
+    }
+    this.activeCrate.group.position.z = nextZ
   }
 
   getCollider(): StaticCollider {
@@ -43,6 +97,7 @@ export class Conveyor {
     roller.castShadow = true
     roller.receiveShadow = true
     this.group.add(roller)
+    this.rollers.push(roller)
     for (const x of [-this.width / 2 - 0.08, this.width / 2 + 0.08]) {
       const capMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.03, 10), cap)
       capMesh.rotation.z = Math.PI / 2
@@ -57,5 +112,15 @@ export class Conveyor {
     mesh.castShadow = true
     mesh.receiveShadow = true
     this.group.add(mesh)
+  }
+
+  private spawnNextCrate(): void {
+    const type = shipmentSequence[this.nextSequenceIndex]
+    if (!type) return
+    this.nextSequenceIndex += 1
+    this.activeCrate = new Crate(type)
+    this.activeCrate.group.position.copy(this.spawnAnchor.position)
+    this.group.add(this.activeCrate.group)
+    this.state = 'moving'
   }
 }
