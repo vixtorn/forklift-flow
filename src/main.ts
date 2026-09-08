@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import './style.css'
-import { Forklift } from './game/Forklift'
-import { Warehouse } from './game/Warehouse'
+import { Forklift, type VehicleInput } from './game/Forklift'
+import { Warehouse, warehouseBounds } from './game/Warehouse'
 
 const app = document.querySelector<HTMLDivElement>('#app')!
 const scene = new THREE.Scene()
@@ -9,9 +9,11 @@ scene.background = new THREE.Color(0x77818a)
 scene.fog = new THREE.Fog(0x77818a, 22, 38)
 
 const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 60)
-// Fixed, isometric-like view. Future gameplay keeps this orientation.
 camera.position.set(12, 12.5, 15)
-camera.lookAt(0, 0.7, -2)
+const cameraOffset = new THREE.Vector3(12, 12.5, 12.9)
+const lookOffset = new THREE.Vector3(0, 0.7, -4.1)
+const cameraTargetPosition = new THREE.Vector3()
+const cameraLookTarget = new THREE.Vector3()
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' })
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
@@ -40,6 +42,24 @@ keyLight.shadow.camera.far = 30
 keyLight.shadow.bias = -0.0005
 scene.add(keyLight)
 
+const pressedKeys = new Set<string>()
+const input: VehicleInput = { throttle: 0, steering: 0 }
+const movementKeys = new Set(['KeyW', 'KeyS', 'KeyA', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'])
+window.addEventListener('keydown', (event) => {
+  if (movementKeys.has(event.code)) event.preventDefault()
+  pressedKeys.add(event.code)
+})
+window.addEventListener('keyup', (event) => {
+  if (movementKeys.has(event.code)) event.preventDefault()
+  pressedKeys.delete(event.code)
+})
+window.addEventListener('blur', () => pressedKeys.clear())
+
+function updateInput(): void {
+  input.throttle = (pressedKeys.has('KeyW') || pressedKeys.has('ArrowUp') ? 1 : 0) - (pressedKeys.has('KeyS') || pressedKeys.has('ArrowDown') ? 1 : 0)
+  input.steering = (pressedKeys.has('KeyD') || pressedKeys.has('ArrowRight') ? 1 : 0) - (pressedKeys.has('KeyA') || pressedKeys.has('ArrowLeft') ? 1 : 0)
+}
+
 function resize(): void {
   const { clientWidth: width, clientHeight: height } = app
   renderer.setSize(width, height, false)
@@ -50,9 +70,18 @@ function resize(): void {
 window.addEventListener('resize', resize)
 resize()
 
-function frame(): void {
+let lastFrameTime = performance.now()
+function frame(now: number): void {
   requestAnimationFrame(frame)
+  const deltaTime = Math.min((now - lastFrameTime) / 1000, 0.05)
+  lastFrameTime = now
+  updateInput()
+  forklift.update(deltaTime, input, warehouseBounds)
+  cameraTargetPosition.copy(forklift.group.position).add(cameraOffset)
+  camera.position.lerp(cameraTargetPosition, 1 - Math.exp(-5 * deltaTime))
+  cameraLookTarget.copy(forklift.group.position).add(lookOffset)
+  camera.lookAt(cameraLookTarget)
   renderer.render(scene, camera)
 }
 
-frame()
+frame(lastFrameTime)

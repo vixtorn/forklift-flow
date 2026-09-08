@@ -1,9 +1,30 @@
 import * as THREE from 'three'
 
-/** Static placeholder; local forward is negative Z. `forkLiftGroup` is reserved for future lifting. */
+export type VehicleInput = {
+  throttle: number
+  steering: number
+}
+
+export type VehicleBounds = {
+  minX: number
+  maxX: number
+  minZ: number
+  maxZ: number
+}
+
+/** Arcade forklift controller. Local forward is negative Z. `forkLiftGroup` is reserved for lifting. */
 export class Forklift {
   readonly group = new THREE.Group()
   readonly forkLiftGroup = new THREE.Group()
+  readonly maxForwardSpeed = 4.5
+  readonly maxReverseSpeed = 3
+  readonly acceleration = 7.5
+  readonly deceleration = 10
+  readonly steeringRate = THREE.MathUtils.degToRad(125)
+
+  private currentSpeed = 0
+  private readonly wheelRollers: THREE.Group[] = []
+  private readonly frontWheelPivots: THREE.Group[] = []
 
   constructor() {
     const yellow = new THREE.MeshStandardMaterial({ color: 0xf3b316, roughness: 0.58, metalness: 0.18 })
@@ -17,14 +38,17 @@ export class Forklift {
     this.addBox(1.52, 0.62, 1.1, 0, 1.05, 0.48, yellow)
     this.addBox(1.35, 0.15, 0.78, 0, 1.43, 0.53, charcoal)
     this.addBox(0.78, 0.12, 0.76, 0, 1.53, 0.28, charcoal)
-    this.addWheel(-0.92, 0.34, -0.55, tire, steel); this.addWheel(0.92, 0.34, -0.55, tire, steel)
-    this.addWheel(-0.88, 0.34, 0.9, tire, steel); this.addWheel(0.88, 0.34, 0.9, tire, steel)
+    this.addWheel(-0.92, 0.34, -0.55, tire, steel, true)
+    this.addWheel(0.92, 0.34, -0.55, tire, steel, true)
+    this.addWheel(-0.88, 0.34, 0.9, tire, steel, false)
+    this.addWheel(0.88, 0.34, 0.9, tire, steel, false)
     this.addBox(0.16, 2.55, 0.16, -0.62, 1.72, -1.15, charcoal)
     this.addBox(0.16, 2.55, 0.16, 0.62, 1.72, -1.15, charcoal)
     this.addBox(1.38, 0.14, 0.18, 0, 2.75, -1.15, charcoal)
     this.addBox(1.3, 0.18, 0.18, 0, 1.15, -1.2, steel)
     this.forkLiftGroup.position.set(0, 0, -1.18)
-    this.addFork(-0.38, steel); this.addFork(0.38, steel)
+    this.addFork(-0.38, steel)
+    this.addFork(0.38, steel)
     this.group.add(this.forkLiftGroup)
     for (const [x, z] of [[-0.64, -0.12], [0.64, -0.12], [-0.64, 0.92], [0.64, 0.92]]) this.addBox(0.1, 1.55, 0.1, x, 2.18, z, charcoal)
     this.addBox(1.4, 0.11, 1.12, 0, 2.94, 0.4, charcoal)
@@ -33,17 +57,62 @@ export class Forklift {
     this.addMesh(new THREE.SphereGeometry(0.29, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), helmet, 0, 2.5, 0.27)
   }
 
+  update(deltaTime: number, input: VehicleInput, bounds: VehicleBounds): void {
+    const throttle = THREE.MathUtils.clamp(input.throttle, -1, 1)
+    const steering = THREE.MathUtils.clamp(input.steering, -1, 1)
+    const targetSpeed = throttle >= 0 ? throttle * this.maxForwardSpeed : throttle * this.maxReverseSpeed
+    this.currentSpeed = THREE.MathUtils.damp(this.currentSpeed, targetSpeed, throttle === 0 ? this.deceleration : this.acceleration, deltaTime)
+    if (Math.abs(this.currentSpeed) < 0.01 && throttle === 0) this.currentSpeed = 0
+
+    const speedMagnitude = Math.abs(this.currentSpeed)
+    const steeringEffect = 0.12 + 0.88 * Math.min(speedMagnitude / 1.1, 1)
+    const direction = this.currentSpeed < 0 ? -1 : 1
+    this.group.rotation.y -= steering * this.steeringRate * steeringEffect * direction * deltaTime
+
+    const attemptedX = this.group.position.x - Math.sin(this.group.rotation.y) * this.currentSpeed * deltaTime
+    const attemptedZ = this.group.position.z - Math.cos(this.group.rotation.y) * this.currentSpeed * deltaTime
+    const nextX = THREE.MathUtils.clamp(attemptedX, bounds.minX, bounds.maxX)
+    const nextZ = THREE.MathUtils.clamp(attemptedZ, bounds.minZ, bounds.maxZ)
+    const movedX = nextX - this.group.position.x
+    const movedZ = nextZ - this.group.position.z
+    this.group.position.x = nextX
+    this.group.position.z = nextZ
+
+    const movedDistance = Math.hypot(movedX, movedZ) * direction
+    if (movedDistance !== 0) {
+      const roll = -movedDistance / 0.34
+      for (const wheel of this.wheelRollers) wheel.rotation.x += roll
+    } else if (attemptedX !== nextX && attemptedZ !== nextZ) {
+      this.currentSpeed = 0
+    }
+
+    const visualSteering = -steering * THREE.MathUtils.degToRad(30) * Math.min(speedMagnitude / 0.7, 1)
+    for (const pivot of this.frontWheelPivots) pivot.rotation.y = visualSteering
+  }
+
   private addFork(x: number, material: THREE.Material): void {
     const fork = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 1.4), material)
-    fork.position.set(x, 0.7, -0.66); fork.castShadow = true; fork.receiveShadow = true
+    fork.position.set(x, 0.7, -0.66)
+    fork.castShadow = true
+    fork.receiveShadow = true
     this.forkLiftGroup.add(fork)
   }
 
-  private addWheel(x: number, y: number, z: number, tire: THREE.Material, hub: THREE.Material): void {
+  private addWheel(x: number, y: number, z: number, tire: THREE.Material, hub: THREE.Material, isFront: boolean): void {
+    const pivot = new THREE.Group()
+    pivot.position.set(x, y, z)
+    const roller = new THREE.Group()
+    pivot.add(roller)
     const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.22, 12), tire)
-    wheel.rotation.z = Math.PI / 2; wheel.position.set(x, y, z); wheel.castShadow = true; this.group.add(wheel)
+    wheel.rotation.z = Math.PI / 2
+    wheel.castShadow = true
+    roller.add(wheel)
     const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.225, 12), hub)
-    cap.rotation.z = Math.PI / 2; cap.position.set(x, y, z); this.group.add(cap)
+    cap.rotation.z = Math.PI / 2
+    roller.add(cap)
+    this.group.add(pivot)
+    this.wheelRollers.push(roller)
+    if (isFront) this.frontWheelPivots.push(pivot)
   }
 
   private addBox(width: number, height: number, depth: number, x: number, y: number, z: number, material: THREE.Material): void {
@@ -52,6 +121,9 @@ export class Forklift {
 
   private addMesh(geometry: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z: number): void {
     const mesh = new THREE.Mesh(geometry, material)
-    mesh.position.set(x, y, z); mesh.castShadow = true; mesh.receiveShadow = true; this.group.add(mesh)
+    mesh.position.set(x, y, z)
+    mesh.castShadow = true
+    mesh.receiveShadow = true
+    this.group.add(mesh)
   }
 }

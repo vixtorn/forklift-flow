@@ -1,5 +1,8 @@
 import * as THREE from 'three'
 
+// Floor edges are ±8 × ±11; these values leave a forklift-width safety margin.
+export const warehouseBounds = { minX: -6.8, maxX: 6.8, minZ: -9.4, maxZ: 8.4 }
+
 /** Compact 16 m × 22 m warehouse: one world unit is approximately one metre. */
 export class Warehouse {
   readonly group = new THREE.Group()
