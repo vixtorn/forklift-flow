@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 
 export type CrateType = 'brown' | 'red' | 'green' | 'blue'
+export type InteractionHighlight = 'off' | 'moving' | 'waiting' | 'near' | 'valid'
 
 const crateGeometry = new THREE.BoxGeometry(0.92, 0.88, 0.92)
 const bandGeometry = new THREE.BoxGeometry(0.1, 0.91, 0.96)
@@ -26,6 +27,7 @@ export class Crate {
   readonly depth = 0.92
   readonly type: CrateType
   private readonly outlineMaterial: THREE.LineBasicMaterial
+  private interactionHighlight: InteractionHighlight = 'off'
 
   constructor(type: CrateType) {
     this.type = type
@@ -48,9 +50,26 @@ export class Crate {
     this.group.add(outline)
   }
 
+  setInteractionHighlight(state: InteractionHighlight): void {
+    this.interactionHighlight = state
+    if (state === 'off') this.outlineMaterial.opacity = 0
+  }
+
+  updateInteractionHighlight(elapsedSeconds: number): void {
+    const pulse = Math.sin(elapsedSeconds * Math.PI * 2 / 1.2) * 0.045
+    const opacityByState: Record<InteractionHighlight, number> = {
+      off: 0,
+      moving: 0,
+      waiting: 0.42 + pulse,
+      near: 0.62 + pulse,
+      valid: 0.86 + pulse,
+    }
+    this.outlineMaterial.opacity = THREE.MathUtils.clamp(opacityByState[this.interactionHighlight], 0, 1)
+  }
+
   setPickupHighlight(strength: number, pulse = 0): void {
-    const baseOpacity = THREE.MathUtils.clamp(strength, 0, 1)
-    this.outlineMaterial.opacity = baseOpacity > 0.6 ? baseOpacity + pulse : baseOpacity
+    this.interactionHighlight = 'off'
+    this.outlineMaterial.opacity = THREE.MathUtils.clamp(strength + pulse, 0, 1)
   }
 
   private addMesh(geometry: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z: number): void {

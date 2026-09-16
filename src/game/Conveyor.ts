@@ -81,6 +81,7 @@ export class Conveyor {
     if (nextZ <= targetZ) {
       this.activeCrate.group.position.z = targetZ
       this.state = 'waiting'
+      this.activeCrate.setInteractionHighlight('waiting')
       return
     }
     this.activeCrate.group.position.z = nextZ
@@ -124,6 +125,7 @@ export class Conveyor {
     if (!type) return
     this.nextSequenceIndex += 1
     this.activeCrate = new Crate(type)
+    this.activeCrate.setInteractionHighlight('moving')
     this.activeCrate.group.position.copy(this.spawnAnchor.position)
     this.group.add(this.activeCrate.group)
     this.state = 'moving'

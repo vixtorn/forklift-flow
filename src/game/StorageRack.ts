@@ -1,5 +1,18 @@
 import * as THREE from 'three'
 import type { StaticCollider } from './Collision'
+import { Crate, type CrateType } from './Crate'
+
+export type RackSlotRequirement = 'red' | 'green' | 'blue' | 'brown'
+
+export type RackSlot = {
+  row: number
+  column: number
+  requirement: RackSlotRequirement
+  occupied: boolean
+  anchor: THREE.Group
+  highlight: THREE.LineSegments
+  highlightMaterial: THREE.LineBasicMaterial
+}
 
 /** A readable 3 × 3 rack with stable anchors for the future crate-placement pass. */
 export class StorageRack {
@@ -7,7 +20,10 @@ export class StorageRack {
   readonly width = 4.8
   readonly height = 4.1
   readonly depth = 0.82
-  readonly slotAnchors: THREE.Vector3[][] = []
+  readonly slots: RackSlot[] = []
+  private wrongFeedbackCooldown = 0
+  private wrongFeedbackRemaining = 0
+  private wrongFeedbackSlot: RackSlot | null = null
 
   constructor() {
     const steel = new THREE.MeshStandardMaterial({ color: 0x29353a, roughness: 0.55, metalness: 0.72 })
@@ -25,22 +41,127 @@ export class StorageRack {
     const slotY = [3.42, 2.09, 0.76]
     const slotX = [-1.56, 0, 1.56]
     for (let row = 0; row < 3; row += 1) {
-      const anchors: THREE.Vector3[] = []
       for (let column = 0; column < 3; column += 1) {
         const x = slotX[column]
         const y = slotY[row]
         this.addBox(1.26, 1.0, 0.06, x, y, -0.38, neutralSlot)
         if (row === 0) this.addBox(1.06, 0.12, 0.1, x, y + 0.45, 0.43, accents[column])
-        anchors.push(new THREE.Vector3(x, y - 0.17, 0.22))
+        const anchor = new THREE.Group()
+        anchor.position.set(x, y - 0.17, 0.22)
+        const requirement: RackSlotRequirement = row === 0 ? (['red', 'green', 'blue'] as const)[column] : 'brown'
+        const highlightMaterial = new THREE.LineBasicMaterial({
+          color: requirement === 'brown' ? 0xffd98a : accents[column].color,
+          transparent: true,
+          opacity: 0,
+          depthTest: false,
+          depthWrite: false,
+        })
+        const highlight = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.34, 1.08, 0.1)), highlightMaterial)
+        highlight.position.set(0, 0, 0.22)
+        highlight.renderOrder = 3
+        anchor.add(highlight)
+        this.group.add(anchor)
+        this.slots.push({ row, column, requirement, occupied: false, anchor, highlight, highlightMaterial })
       }
-      this.slotAnchors.push(anchors)
     }
   }
 
   getSlotWorldPosition(row: number, column: number): THREE.Vector3 {
-    const slot = this.slotAnchors[row]?.[column]
+    const slot = this.getSlot(row, column)
+    return slot.anchor.getWorldPosition(new THREE.Vector3())
+  }
+
+  getTargetSlot(crateType: CrateType): RackSlot | null {
+    if (crateType === 'brown') return this.getNextAvailableNeutralSlot()
+    const slot = this.slots.find((candidate) => candidate.requirement === crateType)
+    return slot && !slot.occupied ? slot : null
+  }
+
+  getNextAvailableNeutralSlot(): RackSlot | null {
+    const neutralOrder = [
+      [2, 0], [2, 1], [2, 2],
+      [1, 0], [1, 1], [1, 2],
+    ] as const
+    for (const [row, column] of neutralOrder) {
+      const slot = this.getSlot(row, column)
+      if (!slot.occupied) return slot
+    }
+    return null
+  }
+
+  canPlace(crateType: CrateType, slot: RackSlot): boolean {
+    return !slot.occupied && slot.requirement === crateType
+  }
+
+  getSlotApproachPosition(slot: RackSlot, target: THREE.Vector3): THREE.Vector3 {
+    slot.anchor.getWorldPosition(target)
+    target.z += 1.2
+    return target
+  }
+
+  getNearestColumn(worldX: number): number {
+    let nearestColumn = 0
+    let nearestDistance = Number.POSITIVE_INFINITY
+    for (let column = 0; column < 3; column += 1) {
+      const distance = Math.abs(this.getSlot(0, column).anchor.getWorldPosition(_scratchWorldPosition).x - worldX)
+      if (distance < nearestDistance) {
+        nearestDistance = distance
+        nearestColumn = column
+      }
+    }
+    return nearestColumn
+  }
+
+  setSlotHighlight(slot: RackSlot, strength: number, pulse = 0, wrong = false): void {
+    slot.highlightMaterial.color.setHex(wrong ? 0xa85a56 : slot.requirement === 'brown' ? 0xffd98a : [0xb64a43, 0x4d9659, 0x487db6][slot.column])
+    slot.highlightMaterial.opacity = THREE.MathUtils.clamp(strength + pulse, 0, 1)
+  }
+
+  clearHighlights(): void {
+    for (const slot of this.slots) slot.highlightMaterial.opacity = 0
+  }
+
+  triggerWrongFeedback(slot: RackSlot): boolean {
+    if (this.wrongFeedbackCooldown > 0) return false
+    this.wrongFeedbackCooldown = 0.65
+    this.wrongFeedbackRemaining = 0.24
+    this.wrongFeedbackSlot = slot
+    return true
+  }
+
+  update(deltaTime: number): void {
+    this.wrongFeedbackCooldown = Math.max(0, this.wrongFeedbackCooldown - deltaTime)
+    this.wrongFeedbackRemaining = Math.max(0, this.wrongFeedbackRemaining - deltaTime)
+    if (this.wrongFeedbackRemaining === 0) this.wrongFeedbackSlot = null
+  }
+
+  isWrongFeedbackActive(slot: RackSlot): boolean {
+    return this.wrongFeedbackSlot === slot && this.wrongFeedbackRemaining > 0
+  }
+
+  commitPlacement(slot: RackSlot, crate: Crate): void {
+    if (slot.occupied) return
+    crate.group.position.set(0, 0, 0)
+    crate.group.quaternion.identity()
+    slot.occupied = true
+  }
+
+  attachCrateToSlot(slot: RackSlot, crate: Crate): void {
+    if (!slot.occupied) slot.anchor.attach(crate.group)
+  }
+
+  getStoredCount(): number {
+    return this.slots.reduce((count, slot) => count + (slot.occupied ? 1 : 0), 0)
+  }
+
+  isFull(): boolean {
+    return this.getStoredCount() === this.slots.length
+  }
+
+  private getSlot(row: number, column: number): RackSlot {
+    const slot = this.slots.find((candidate) => candidate.row === row && candidate.column === column)
     if (!slot) throw new RangeError(`Storage rack slot ${row}, ${column} does not exist.`)
-    return this.group.localToWorld(slot.clone())
+    return slot
   }
 
   getCollider(): StaticCollider {
@@ -60,3 +181,5 @@ export class StorageRack {
     this.group.add(mesh)
   }
 }
+
+const _scratchWorldPosition = new THREE.Vector3()

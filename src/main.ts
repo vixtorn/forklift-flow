@@ -15,6 +15,13 @@ playableShell.className = 'playable-shell'
 const playableFrame = document.createElement('div')
 playableFrame.className = 'playable-frame'
 
+const debugHud = import.meta.env.DEV ? document.createElement('pre') : null
+if (debugHud) {
+  debugHud.style.cssText = 'position:absolute;top:8px;left:8px;margin:0;padding:4px;background:rgba(0,0,0,.6);color:#fff;font:10px monospace;z-index:10;pointer-events:none;white-space:pre;'
+  playableFrame.style.position = 'relative'
+  playableFrame.appendChild(debugHud)
+}
+
 playableShell.appendChild(playableFrame)
 app.appendChild(playableShell)
 
@@ -84,6 +91,8 @@ const input: VehicleInput = { moveX: 0, moveY: 0 }
 const pickupWorldPosition = new THREE.Vector3()
 const forwardDirection = new THREE.Vector3()
 const crateDirection = new THREE.Vector3()
+const rackTargetPosition = new THREE.Vector3()
+const rackDirection = new THREE.Vector3()
 const movementKeys = new Set([
   'KeyW',
   'KeyS',
@@ -164,7 +173,7 @@ function resize(): void {
   configureCamera(width, height)
 }
 
-function updatePickupFeedback(now: number): void {
+function updatePickupFeedback(): void {
   const waitingCrate = conveyor.getWaitingCrate()
   if (!waitingCrate || forklift.hasCarriedCrate() || forklift.pickupAnimationState !== 'idle') return
 
@@ -175,14 +184,48 @@ function updatePickupFeedback(now: number): void {
   const pickupRange = 1.3
   const aligned = forklift.getWorldForward(forwardDirection).dot(crateDirection.sub(pickupWorldPosition).normalize()) >= 0.76
   if (distance > highlightRange) {
-    waitingCrate.setPickupHighlight(0)
+    waitingCrate.setInteractionHighlight('waiting')
     return
   }
   const valid = distance <= pickupRange && aligned
-  const strength = valid ? 0.82 : THREE.MathUtils.lerp(0, 0.42, 1 - distance / highlightRange)
-  const pulse = valid ? Math.sin(now * 0.005) * 0.08 : 0
-  waitingCrate.setPickupHighlight(strength, pulse)
-  if (valid && forklift.startPickup()) conveyor.setPickupBlocked(true)
+  waitingCrate.setInteractionHighlight(valid ? 'valid' : 'near')
+  if (valid && forklift.startPickup()) {
+    waitingCrate.setInteractionHighlight('off')
+    conveyor.setPickupBlocked(true)
+  }
+}
+
+function updateRackInteraction(now: number, deltaTime: number): void {
+  storageRack.update(deltaTime)
+  storageRack.clearHighlights()
+  const carriedCrate = forklift.getCarriedCrate()
+  if (!carriedCrate || forklift.pickupAnimationState !== 'carrying') return
+
+  const targetSlot = storageRack.getTargetSlot(carriedCrate.type)
+  if (!targetSlot) return
+
+  forklift.getPickupWorldPosition(pickupWorldPosition)
+  targetSlot.anchor.getWorldPosition(rackTargetPosition)
+  const horizontalDistance = Math.hypot(rackTargetPosition.x - pickupWorldPosition.x, rackTargetPosition.z - pickupWorldPosition.z)
+  rackDirection.set(rackTargetPosition.x - pickupWorldPosition.x, 0, rackTargetPosition.z - pickupWorldPosition.z).normalize()
+  const facingRack = forklift.getWorldForward(forwardDirection).dot(rackDirection) >= 0.7
+  const correctColumn = carriedCrate.type === 'brown' || Math.abs(pickupWorldPosition.x - rackTargetPosition.x) <= 0.72
+  const nearRack = horizontalDistance <= 2.2
+  const validApproach = horizontalDistance <= 1.6 && facingRack && correctColumn
+  const highlightStrength = validApproach ? 0.9 : nearRack ? 0.48 : 0.2
+  const pulse = validApproach ? Math.sin(now * 0.004) * 0.06 : 0
+  storageRack.setSlotHighlight(targetSlot, highlightStrength, pulse)
+
+  if (carriedCrate.type !== 'brown' && nearRack && facingRack && !correctColumn) {
+    const wrongSlot = storageRack.slots.find((slot) => slot.row === 0 && slot.column === storageRack.getNearestColumn(pickupWorldPosition.x))
+    if (wrongSlot) {
+      if (storageRack.triggerWrongFeedback(wrongSlot) || storageRack.isWrongFeedbackActive(wrongSlot)) {
+        storageRack.setSlotHighlight(wrongSlot, 0.78, 0, true)
+      }
+    }
+  }
+
+  if (validApproach) forklift.startPlacement(storageRack, targetSlot)
 }
 
 const resizeObserver = new ResizeObserver(() => {
@@ -202,9 +245,27 @@ function frame(now: number): void {
 
   updateInput()
   conveyor.update(deltaTime)
-  updatePickupFeedback(now)
+  updatePickupFeedback()
+  conveyor.getWaitingCrate()?.updateInteractionHighlight(now / 1000)
   forklift.update(deltaTime, input, warehouseBounds, staticColliders)
   forklift.updatePickup(deltaTime, conveyor)
+  updateRackInteraction(now, deltaTime)
+  forklift.updatePlacement(deltaTime, storageRack)
+
+  if (debugHud) {
+    const debug = forklift.getDebugSnapshot()
+    debugHud.textContent = [
+      `pickup: ${debug.pickupState}`,
+      `placement: ${debug.activeSlot === 'none' ? 'idle' : debug.pickupState}`,
+      `forkY: ${debug.forkY.toFixed(2)} targetY: ${debug.targetForkY.toFixed(2)}`,
+      `forkZ: ${debug.forkZ.toFixed(2)} targetZ: ${debug.targetForkZ.toFixed(2)}`,
+      `phase: ${debug.phaseElapsed.toFixed(2)}`,
+      `slot: ${debug.activeSlot}`,
+      `carried: ${debug.carriedCrate ? 'yes' : 'no'}`,
+      `transferred: ${debug.crateTransferred ? 'yes' : 'no'}`,
+      `locked: ${debug.movementLocked ? 'yes' : 'no'}`,
+    ].join('\n')
+  }
 
   renderer.render(scene, camera)
 }
