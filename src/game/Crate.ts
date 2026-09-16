@@ -25,15 +25,32 @@ export class Crate {
   readonly height = 0.88
   readonly depth = 0.92
   readonly type: CrateType
+  private readonly outlineMaterial: THREE.LineBasicMaterial
 
   constructor(type: CrateType) {
     this.type = type
+    this.outlineMaterial = new THREE.LineBasicMaterial({
+      color: 0xffe5a3,
+      transparent: true,
+      opacity: 0,
+      depthTest: false,
+      depthWrite: false,
+    })
     const bandMaterial = type === 'brown' ? brownBandMaterial : colorBandMaterial
     this.addMesh(crateGeometry, crateMaterials[type], 0, 0, 0)
     this.addMesh(bandGeometry, bandMaterial, -0.25, 0, 0)
     this.addMesh(bandGeometry, bandMaterial, 0.25, 0, 0)
     this.addMesh(topBandGeometry, bandMaterial, 0, this.height / 2 + 0.02, 0)
     this.addMesh(labelGeometry, labelMaterial, 0, 0.06, this.depth / 2 + 0.015)
+    const outline = new THREE.LineSegments(new THREE.EdgesGeometry(crateGeometry), this.outlineMaterial)
+    outline.scale.setScalar(1.015)
+    outline.renderOrder = 2
+    this.group.add(outline)
+  }
+
+  setPickupHighlight(strength: number, pulse = 0): void {
+    const baseOpacity = THREE.MathUtils.clamp(strength, 0, 1)
+    this.outlineMaterial.opacity = baseOpacity > 0.6 ? baseOpacity + pulse : baseOpacity
   }
 
   private addMesh(geometry: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z: number): void {

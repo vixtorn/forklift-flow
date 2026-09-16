@@ -81,6 +81,9 @@ const joystick = new VirtualJoystick(playableFrame)
 
 const pressedKeys = new Set<string>()
 const input: VehicleInput = { moveX: 0, moveY: 0 }
+const pickupWorldPosition = new THREE.Vector3()
+const forwardDirection = new THREE.Vector3()
+const crateDirection = new THREE.Vector3()
 const movementKeys = new Set([
   'KeyW',
   'KeyS',
@@ -98,11 +101,6 @@ window.addEventListener('keydown', (event) => {
   }
   pressedKeys.add(event.code)
 
-  // Temporary v0.7 desktop test: simulate taking a crate until forklift pickup exists.
-  if (event.code === 'Space' && !event.repeat) {
-    event.preventDefault()
-    conveyor.takeWaitingCrate()
-  }
 })
 
 window.addEventListener('keyup', (event) => {
@@ -166,6 +164,27 @@ function resize(): void {
   configureCamera(width, height)
 }
 
+function updatePickupFeedback(now: number): void {
+  const waitingCrate = conveyor.getWaitingCrate()
+  if (!waitingCrate || forklift.hasCarriedCrate() || forklift.pickupAnimationState !== 'idle') return
+
+  forklift.getPickupWorldPosition(pickupWorldPosition)
+  const cratePosition = waitingCrate.group.getWorldPosition(crateDirection)
+  const distance = pickupWorldPosition.distanceTo(cratePosition)
+  const highlightRange = 2.2
+  const pickupRange = 1.3
+  const aligned = forklift.getWorldForward(forwardDirection).dot(crateDirection.sub(pickupWorldPosition).normalize()) >= 0.76
+  if (distance > highlightRange) {
+    waitingCrate.setPickupHighlight(0)
+    return
+  }
+  const valid = distance <= pickupRange && aligned
+  const strength = valid ? 0.82 : THREE.MathUtils.lerp(0, 0.42, 1 - distance / highlightRange)
+  const pulse = valid ? Math.sin(now * 0.005) * 0.08 : 0
+  waitingCrate.setPickupHighlight(strength, pulse)
+  if (valid && forklift.startPickup()) conveyor.setPickupBlocked(true)
+}
+
 const resizeObserver = new ResizeObserver(() => {
   resize()
 })
@@ -183,7 +202,9 @@ function frame(now: number): void {
 
   updateInput()
   conveyor.update(deltaTime)
+  updatePickupFeedback(now)
   forklift.update(deltaTime, input, warehouseBounds, staticColliders)
+  forklift.updatePickup(deltaTime, conveyor)
 
   renderer.render(scene, camera)
 }

@@ -1,5 +1,9 @@
 import * as THREE from 'three'
 import type { StaticCollider } from './Collision'
+import type { Conveyor } from './Conveyor'
+import { Crate } from './Crate'
+
+export type PickupState = 'idle' | 'lowering' | 'engaging' | 'raising' | 'carrying'
 
 export type VehicleInput = {
   moveX: number
@@ -17,6 +21,7 @@ export type VehicleBounds = {
 export class Forklift {
   readonly group = new THREE.Group()
   readonly forkLiftGroup = new THREE.Group()
+  readonly forkCarryAnchor = new THREE.Group()
   readonly maxMoveSpeed = 4.6
   readonly acceleration = 10
   readonly deceleration = 13
@@ -27,6 +32,15 @@ export class Forklift {
   private velocityZ = 0
   private readonly wheelRollers: THREE.Group[] = []
   private readonly frontWheelPivots: THREE.Group[] = []
+  private pickupState: PickupState = 'idle'
+  private carriedCrate: Crate | null = null
+  private pickupElapsed = 0
+  private engagementStartPosition = new THREE.Vector3()
+  private engagementStartQuaternion = new THREE.Quaternion()
+  private readonly carryPosition = new THREE.Vector3(0, 1.2, -0.66)
+  private readonly carryQuaternion = new THREE.Quaternion()
+  private readonly forkLoweredY = -0.5
+  private readonly forkCarryY = 0
 
   constructor() {
     const yellow = new THREE.MeshStandardMaterial({ color: 0xf3b316, roughness: 0.58, metalness: 0.18 })
@@ -51,6 +65,7 @@ export class Forklift {
     this.forkLiftGroup.position.set(0, 0, -1.18)
     this.addFork(-0.38, steel)
     this.addFork(0.38, steel)
+    this.forkLiftGroup.add(this.forkCarryAnchor)
     this.group.add(this.forkLiftGroup)
     for (const [x, z] of [[-0.64, -0.12], [0.64, -0.12], [-0.64, 0.92], [0.64, 0.92]]) this.addBox(0.1, 1.55, 0.1, x, 2.18, z, charcoal)
     this.addBox(1.4, 0.11, 1.12, 0, 2.94, 0.4, charcoal)
@@ -60,6 +75,11 @@ export class Forklift {
   }
 
   update(deltaTime: number, input: VehicleInput, bounds: VehicleBounds, staticColliders: readonly StaticCollider[]): void {
+    if (this.pickupState !== 'idle' && this.pickupState !== 'carrying') {
+      this.velocityX = THREE.MathUtils.damp(this.velocityX, 0, this.deceleration, deltaTime)
+      this.velocityZ = THREE.MathUtils.damp(this.velocityZ, 0, this.deceleration, deltaTime)
+      return
+    }
     let moveX = THREE.MathUtils.clamp(input.moveX, -1, 1)
     let moveY = THREE.MathUtils.clamp(input.moveY, -1, 1)
     const inputLength = Math.hypot(moveX, moveY)
@@ -119,6 +139,93 @@ export class Forklift {
       const rollDirection = Math.sign(forwardDistance) || 1
       for (const wheel of this.wheelRollers) wheel.rotation.x -= traveledDistance * rollDirection / 0.34
     }
+  }
+
+  get pickupAnimationState(): PickupState {
+    return this.pickupState
+  }
+
+  getWorldForward(target: THREE.Vector3): THREE.Vector3 {
+    target.set(0, 0, -1).applyQuaternion(this.group.quaternion).normalize()
+    return target
+  }
+
+  getPickupWorldPosition(target: THREE.Vector3): THREE.Vector3 {
+    this.forkCarryAnchor.getWorldPosition(target)
+    target.y += this.carryPosition.y
+    return target
+  }
+
+  startPickup(): boolean {
+    if (this.pickupState !== 'idle' || this.carriedCrate) return false
+    this.pickupState = 'lowering'
+    this.pickupElapsed = 0
+    return true
+  }
+
+  updatePickup(deltaTime: number, conveyor: Conveyor): void {
+    if (this.pickupState === 'idle' || this.pickupState === 'carrying') return
+    this.pickupElapsed += deltaTime
+
+    if (this.pickupState === 'lowering') {
+      conveyor.getWaitingCrate()?.setPickupHighlight(0.92)
+      const progress = THREE.MathUtils.clamp(this.pickupElapsed / 0.21, 0, 1)
+      this.forkLiftGroup.position.y = THREE.MathUtils.lerp(0, this.forkLoweredY, this.easeInOutCubic(progress))
+      if (progress >= 1) {
+        this.pickupState = 'engaging'
+        this.pickupElapsed = 0
+        const crate = conveyor.takeWaitingCrate()
+        if (!crate) {
+          this.pickupState = 'idle'
+          this.forkLiftGroup.position.y = this.forkCarryY
+          return
+        }
+        this.carriedCrate = crate
+        this.forkCarryAnchor.attach(crate.group)
+        this.engagementStartPosition.copy(crate.group.position)
+        this.engagementStartQuaternion.copy(crate.group.quaternion)
+      }
+      return
+    }
+
+    if (this.pickupState === 'engaging') {
+      const progress = THREE.MathUtils.clamp(this.pickupElapsed / 0.18, 0, 1)
+      const eased = this.easeOutCubic(progress)
+      if (this.carriedCrate) {
+        this.carriedCrate.group.position.lerpVectors(this.engagementStartPosition, this.carryPosition, eased)
+        this.carriedCrate.group.quaternion.slerpQuaternions(this.engagementStartQuaternion, this.carryQuaternion, eased)
+        this.carriedCrate.setPickupHighlight(THREE.MathUtils.lerp(0.82, 0, eased))
+      }
+      if (progress >= 1) {
+        this.pickupState = 'raising'
+        this.pickupElapsed = 0
+      }
+      return
+    }
+
+    const progress = THREE.MathUtils.clamp(this.pickupElapsed / 0.28, 0, 1)
+    this.forkLiftGroup.position.y = THREE.MathUtils.lerp(this.forkLoweredY, this.forkCarryY, this.easeOutCubic(progress))
+    if (progress >= 1) {
+      this.pickupState = 'carrying'
+      if (this.carriedCrate) this.carriedCrate.setPickupHighlight(0)
+      conveyor.setPickupBlocked(false)
+    }
+  }
+
+  hasCarriedCrate(): boolean {
+    return this.carriedCrate !== null
+  }
+
+  getCarriedCrate(): Crate | null {
+    return this.carriedCrate
+  }
+
+  private easeInOutCubic(value: number): number {
+    return value < 0.5 ? 4 * value * value * value : 1 - Math.pow(-2 * value + 2, 3) / 2
+  }
+
+  private easeOutCubic(value: number): number {
+    return 1 - Math.pow(1 - value, 3)
   }
 
   private intersectsStaticCollider(circleX: number, circleZ: number, colliders: readonly StaticCollider[]): boolean {

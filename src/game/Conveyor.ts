@@ -20,6 +20,7 @@ export class Conveyor {
   private state: ConveyorState = 'idle'
   private activeCrate: Crate | null = null
   private nextSequenceIndex = 0
+  private pickupBlocked = false
 
   constructor() {
     const charcoal = new THREE.MeshStandardMaterial({ color: 0x252e32, roughness: 0.72, metalness: 0.35 })
@@ -66,9 +67,13 @@ export class Conveyor {
     return crate
   }
 
+  setPickupBlocked(blocked: boolean): void {
+    this.pickupBlocked = blocked
+  }
+
   update(deltaTime: number): void {
     for (let index = 0; index < this.rollers.length; index += 1) this.rollers[index].rotation.x += deltaTime * 5
-    if (this.state === 'idle') this.spawnNextCrate()
+    if (this.state === 'idle' && !this.pickupBlocked) this.spawnNextCrate()
     if (this.state !== 'moving' || !this.activeCrate) return
 
     const targetZ = this.pickupAnchor.position.z
