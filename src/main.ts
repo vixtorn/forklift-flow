@@ -6,6 +6,7 @@ import { VirtualJoystick } from './input/VirtualJoystick'
 import { StorageRack } from './game/StorageRack'
 import { Conveyor } from './game/Conveyor'
 import { UpgradeStation } from './game/UpgradeStation'
+import { Economy } from './game/Economy'
 
 const app = document.querySelector<HTMLDivElement>('#app')!
 
@@ -15,12 +16,13 @@ playableShell.className = 'playable-shell'
 const playableFrame = document.createElement('div')
 playableFrame.className = 'playable-frame'
 
-const debugHud = import.meta.env.DEV ? document.createElement('pre') : null
-if (debugHud) {
-  debugHud.style.cssText = 'position:absolute;top:8px;left:8px;margin:0;padding:4px;background:rgba(0,0,0,.6);color:#fff;font:10px monospace;z-index:10;pointer-events:none;white-space:pre;'
-  playableFrame.style.position = 'relative'
-  playableFrame.appendChild(debugHud)
-}
+const moneyHud = document.createElement('div')
+moneyHud.className = 'money-hud'
+moneyHud.innerHTML = '<span class="money-coin">$</span><span class="money-value">0</span>'
+const moneyValue = moneyHud.querySelector<HTMLSpanElement>('.money-value')!
+const rewardFeedback = document.createElement('div')
+rewardFeedback.className = 'reward-feedback'
+playableFrame.append(moneyHud, rewardFeedback)
 
 playableShell.appendChild(playableFrame)
 app.appendChild(playableShell)
@@ -85,6 +87,12 @@ keyLight.shadow.bias = -0.0005
 scene.add(keyLight)
 
 const joystick = new VirtualJoystick(playableFrame)
+const economy = new Economy()
+const upgradeCost = 30
+const upgradeInteractionRadius = 1.45
+const stationWorldPosition = new THREE.Vector3()
+let displayedBalance = 0
+let rewardFeedbackTimeout = 0
 
 const pressedKeys = new Set<string>()
 const input: VehicleInput = { moveX: 0, moveY: 0 }
@@ -228,6 +236,43 @@ function updateRackInteraction(now: number, deltaTime: number): void {
   if (validApproach) forklift.startPlacement(storageRack, targetSlot)
 }
 
+function updateEconomyHud(deltaTime: number): void {
+  const targetBalance = economy.getBalance()
+  displayedBalance = THREE.MathUtils.damp(displayedBalance, targetBalance, 11, deltaTime)
+  if (Math.abs(displayedBalance - targetBalance) < 0.05) displayedBalance = targetBalance
+  moneyValue.textContent = String(Math.round(displayedBalance))
+}
+
+function showReward(amount: number): void {
+  rewardFeedback.textContent = `+$${amount}`
+  rewardFeedback.classList.remove('is-visible')
+  void rewardFeedback.offsetWidth
+  rewardFeedback.classList.add('is-visible')
+  window.clearTimeout(rewardFeedbackTimeout)
+  rewardFeedbackTimeout = window.setTimeout(() => rewardFeedback.classList.remove('is-visible'), 850)
+}
+
+function updateUpgrade(deltaTime: number): void {
+  if (forklift.isUpgraded()) {
+    upgradeStation.setVisualState('purchased')
+  } else if (economy.canSpend(upgradeCost)) {
+    upgradeStation.setVisualState('affordable')
+  } else {
+    upgradeStation.setVisualState('locked')
+  }
+  upgradeStation.update(deltaTime)
+  if (forklift.isUpgraded() || !economy.canSpend(upgradeCost) || forklift.hasCarriedCrate() || forklift.pickupAnimationState !== 'idle') return
+  upgradeStation.getInteractionPosition(stationWorldPosition)
+  if (Math.hypot(forklift.group.position.x - stationWorldPosition.x, forklift.group.position.z - stationWorldPosition.z) > upgradeInteractionRadius) return
+  if (economy.spend(upgradeCost) && forklift.upgrade()) {
+    upgradeStation.setVisualState('purchased')
+    rewardFeedback.textContent = 'LV 2'
+    rewardFeedback.classList.remove('is-visible')
+    void rewardFeedback.offsetWidth
+    rewardFeedback.classList.add('is-visible')
+  }
+}
+
 const resizeObserver = new ResizeObserver(() => {
   resize()
 })
@@ -251,21 +296,14 @@ function frame(now: number): void {
   forklift.updatePickup(deltaTime, conveyor)
   updateRackInteraction(now, deltaTime)
   forklift.updatePlacement(deltaTime, storageRack)
-
-  if (debugHud) {
-    const debug = forklift.getDebugSnapshot()
-    debugHud.textContent = [
-      `pickup: ${debug.pickupState}`,
-      `placement: ${debug.activeSlot === 'none' ? 'idle' : debug.pickupState}`,
-      `forkY: ${debug.forkY.toFixed(2)} targetY: ${debug.targetForkY.toFixed(2)}`,
-      `forkZ: ${debug.forkZ.toFixed(2)} targetZ: ${debug.targetForkZ.toFixed(2)}`,
-      `phase: ${debug.phaseElapsed.toFixed(2)}`,
-      `slot: ${debug.activeSlot}`,
-      `carried: ${debug.carriedCrate ? 'yes' : 'no'}`,
-      `transferred: ${debug.crateTransferred ? 'yes' : 'no'}`,
-      `locked: ${debug.movementLocked ? 'yes' : 'no'}`,
-    ].join('\n')
+  const completedPlacement = forklift.consumeCompletedPlacement()
+  if (completedPlacement) {
+    const reward = completedPlacement.crateType === 'brown' ? 10 : 20
+    economy.addReward(reward)
+    showReward(reward)
   }
+  updateUpgrade(deltaTime)
+  updateEconomyHud(deltaTime)
 
   renderer.render(scene, camera)
 }

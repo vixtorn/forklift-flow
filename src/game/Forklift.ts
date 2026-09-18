@@ -18,12 +18,20 @@ export type VehicleBounds = {
   maxZ: number
 }
 
+export type CompletedPlacement = {
+  crateType: Crate['type']
+  slot: RackSlot
+}
+
 /** Direct-drive arcade forklift. Input Y maps to world -Z; its local forward remains negative Z. */
 export class Forklift {
   readonly group = new THREE.Group()
   readonly forkLiftGroup = new THREE.Group()
   readonly forkCarryAnchor = new THREE.Group()
-  readonly maxMoveSpeed = 4.6
+  readonly baseMoveSpeed = 4.6
+  readonly upgradedMoveSpeed = 5.3
+  readonly baseAnimationDurationScale = 1
+  readonly upgradedAnimationDurationScale = 0.8
   readonly acceleration = 10
   readonly deceleration = 13
   readonly facingSharpness = 11
@@ -51,9 +59,9 @@ export class Forklift {
   private readonly placementForwardOffset = -0.24
   private readonly forkLoweredY = -0.5
   private readonly forkCarryY = 0
-  private debugFrame = 0
-  private debugForkWriterFrame = -1
-  private debugForkWriter = ''
+  private upgradeLevel = 1
+  private completedPlacement: CompletedPlacement | null = null
+  private readonly upgradeAccent: THREE.Object3D
 
   constructor() {
     const yellow = new THREE.MeshStandardMaterial({ color: 0xf3b316, roughness: 0.58, metalness: 0.18 })
@@ -82,13 +90,18 @@ export class Forklift {
     this.group.add(this.forkLiftGroup)
     for (const [x, z] of [[-0.64, -0.12], [0.64, -0.12], [-0.64, 0.92], [0.64, 0.92]]) this.addBox(0.1, 1.55, 0.1, x, 2.18, z, charcoal)
     this.addBox(1.4, 0.11, 1.12, 0, 2.94, 0.4, charcoal)
+    const upgradeAccentMaterial = new THREE.MeshStandardMaterial({ color: 0x4fd1c5, roughness: 0.48, metalness: 0.28, emissive: 0x163a3b, emissiveIntensity: 0.5 })
+    this.upgradeAccent = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.08, 0.12), upgradeAccentMaterial)
+    this.upgradeAccent.position.set(0, 1.28, 1.04)
+    this.upgradeAccent.visible = false
+    this.upgradeAccent.castShadow = true
+    this.group.add(this.upgradeAccent)
     this.addMesh(new THREE.BoxGeometry(0.48, 0.65, 0.32), uniform, 0, 1.94, 0.38)
     this.addMesh(new THREE.SphereGeometry(0.27, 12, 8), skin, 0, 2.43, 0.27)
     this.addMesh(new THREE.SphereGeometry(0.29, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), helmet, 0, 2.5, 0.27)
   }
 
   update(deltaTime: number, input: VehicleInput, bounds: VehicleBounds, staticColliders: readonly StaticCollider[]): void {
-    this.debugFrame += 1
     if (this.pickupState !== 'idle' && this.pickupState !== 'carrying') {
       this.velocityX = THREE.MathUtils.damp(this.velocityX, 0, this.deceleration, deltaTime)
       this.velocityZ = THREE.MathUtils.damp(this.velocityZ, 0, this.deceleration, deltaTime)
@@ -103,8 +116,9 @@ export class Forklift {
     }
 
     const hasMovementInput = inputLength > 0.04
-    const targetVelocityX = hasMovementInput ? moveX * this.maxMoveSpeed : 0
-    const targetVelocityZ = hasMovementInput ? -moveY * this.maxMoveSpeed : 0
+    const moveSpeed = this.isUpgraded() ? this.upgradedMoveSpeed : this.baseMoveSpeed
+    const targetVelocityX = hasMovementInput ? moveX * moveSpeed : 0
+    const targetVelocityZ = hasMovementInput ? -moveY * moveSpeed : 0
     const velocitySharpness = hasMovementInput ? this.acceleration : this.deceleration
     this.velocityX = THREE.MathUtils.damp(this.velocityX, targetVelocityX, velocitySharpness, deltaTime)
     this.velocityZ = THREE.MathUtils.damp(this.velocityZ, targetVelocityZ, velocitySharpness, deltaTime)
@@ -181,6 +195,27 @@ export class Forklift {
     return true
   }
 
+  upgrade(): boolean {
+    if (this.upgradeLevel >= 2) return false
+    this.upgradeLevel = 2
+    this.upgradeAccent.visible = true
+    return true
+  }
+
+  getUpgradeLevel(): number {
+    return this.upgradeLevel
+  }
+
+  isUpgraded(): boolean {
+    return this.upgradeLevel >= 2
+  }
+
+  consumeCompletedPlacement(): CompletedPlacement | null {
+    const completedPlacement = this.completedPlacement
+    this.completedPlacement = null
+    return completedPlacement
+  }
+
   startPlacement(rack: StorageRack, slot: RackSlot): boolean {
     if (this.pickupState !== 'carrying' || !this.carriedCrate || slot.occupied || !rack.canPlace(this.carriedCrate.type, slot)) return false
     this.setPickupState('placementRaising')
@@ -199,15 +234,15 @@ export class Forklift {
 
     if (this.pickupState === 'lowering') {
       conveyor.getWaitingCrate()?.setInteractionHighlight('off')
-      const progress = THREE.MathUtils.clamp(this.pickupElapsed / 0.21, 0, 1)
-      this.debugSetForkY('pickup.lowering', THREE.MathUtils.lerp(0, this.forkLoweredY, this.easeInOutCubic(progress)))
+      const progress = THREE.MathUtils.clamp(this.pickupElapsed / this.duration(0.21), 0, 1)
+      this.setForkY(THREE.MathUtils.lerp(0, this.forkLoweredY, this.easeInOutCubic(progress)))
       if (progress >= 1) {
         this.setPickupState('engaging')
         this.pickupElapsed = 0
         const crate = conveyor.takeWaitingCrate()
         if (!crate) {
           this.setPickupState('idle')
-          this.debugSetForkY('pickup.abort-reset', this.forkCarryY)
+          this.setForkY(this.forkCarryY)
           return
         }
         this.carriedCrate = crate
@@ -219,7 +254,7 @@ export class Forklift {
     }
 
     if (this.pickupState === 'engaging') {
-      const progress = THREE.MathUtils.clamp(this.pickupElapsed / 0.18, 0, 1)
+      const progress = THREE.MathUtils.clamp(this.pickupElapsed / this.duration(0.18), 0, 1)
       const eased = this.easeOutCubic(progress)
       if (this.carriedCrate) {
         this.carriedCrate.group.position.lerpVectors(this.engagementStartPosition, this.carryPosition, eased)
@@ -233,8 +268,8 @@ export class Forklift {
       return
     }
 
-    const progress = THREE.MathUtils.clamp(this.pickupElapsed / 0.28, 0, 1)
-    this.debugSetForkY('pickup.raising', THREE.MathUtils.lerp(this.forkLoweredY, this.forkCarryY, this.easeOutCubic(progress)))
+    const progress = THREE.MathUtils.clamp(this.pickupElapsed / this.duration(0.28), 0, 1)
+    this.setForkY(THREE.MathUtils.lerp(this.forkLoweredY, this.forkCarryY, this.easeOutCubic(progress)))
     if (progress >= 1) {
       this.setPickupState('carrying')
       if (this.carriedCrate) this.carriedCrate.setPickupHighlight(0)
@@ -249,8 +284,8 @@ export class Forklift {
     const crate = this.placementCrate
 
     if (this.pickupState === 'placementRaising') {
-      const progress = THREE.MathUtils.clamp(this.pickupElapsed / 0.32, 0, 1)
-      this.debugSetForkY('placement.raising', THREE.MathUtils.lerp(this.forkCarryY, this.placementTargetForkY, this.easeInOutCubic(progress)))
+      const progress = THREE.MathUtils.clamp(this.pickupElapsed / this.duration(0.32), 0, 1)
+      this.setForkY(THREE.MathUtils.lerp(this.forkCarryY, this.placementTargetForkY, this.easeInOutCubic(progress)))
       if (progress >= 1) {
         this.setPickupState('placementEngaging')
         this.pickupElapsed = 0
@@ -259,7 +294,7 @@ export class Forklift {
     }
 
     if (this.pickupState === 'placementEngaging') {
-      const progress = THREE.MathUtils.clamp(this.pickupElapsed / 0.18, 0, 1)
+      const progress = THREE.MathUtils.clamp(this.pickupElapsed / this.duration(0.18), 0, 1)
       this.forkLiftGroup.position.z = THREE.MathUtils.lerp(-1.18, -1.18 + this.placementForwardOffset, this.easeOutCubic(progress))
       if (progress >= 1) {
         this.setPickupState('placementSettling')
@@ -268,18 +303,8 @@ export class Forklift {
         this.placementStartQuaternion.copy(crate.group.quaternion)
         if (!this.crateTransferred) {
           crate.group.getWorldPosition(this.placementAnchorWorldPosition)
-          const oldParent = crate.group.parent?.type ?? 'none'
           rack.attachCrateToSlot(this.activePlacementSlot, crate)
           this.crateTransferred = true
-          crate.group.getWorldPosition(this.placementAnchorWorldPosition)
-          console.info('[CRATE TRANSFER]', {
-            type: crate.type,
-            oldParent,
-            newParent: crate.group.parent?.type ?? 'none',
-            worldPositionAfterAttach: this.placementAnchorWorldPosition.toArray(),
-            localPositionAfterAttach: crate.group.position.toArray(),
-            slot: `${this.activePlacementSlot.row}:${this.activePlacementSlot.column}`,
-          })
         }
         this.placementTargetPosition.set(0, 0, 0)
       }
@@ -287,7 +312,7 @@ export class Forklift {
     }
 
     if (this.pickupState === 'placementSettling') {
-      const progress = THREE.MathUtils.clamp(this.pickupElapsed / 0.22, 0, 1)
+      const progress = THREE.MathUtils.clamp(this.pickupElapsed / this.duration(0.22), 0, 1)
       const eased = this.easeOutCubic(progress)
       crate.group.position.lerpVectors(this.placementStartPosition, this.placementTargetPosition, eased)
       crate.group.quaternion.slerpQuaternions(this.placementStartQuaternion, this.carryQuaternion, eased)
@@ -295,6 +320,7 @@ export class Forklift {
         crate.group.position.copy(this.placementTargetPosition)
         crate.group.quaternion.copy(this.carryQuaternion)
         rack.commitPlacement(this.activePlacementSlot, crate)
+        this.completedPlacement = { crateType: crate.type, slot: this.activePlacementSlot }
         this.carriedCrate = null
         this.setPickupState('placementRetracting')
         this.pickupElapsed = 0
@@ -303,7 +329,7 @@ export class Forklift {
     }
 
     if (this.pickupState === 'placementRetracting') {
-      const progress = THREE.MathUtils.clamp(this.pickupElapsed / 0.2, 0, 1)
+      const progress = THREE.MathUtils.clamp(this.pickupElapsed / this.duration(0.2), 0, 1)
       this.forkLiftGroup.position.z = THREE.MathUtils.lerp(-1.18 + this.placementForwardOffset, -1.18, this.easeOutCubic(progress))
       if (progress >= 1) {
         this.setPickupState('placementLowering')
@@ -312,8 +338,8 @@ export class Forklift {
       return
     }
 
-    const progress = THREE.MathUtils.clamp(this.pickupElapsed / 0.28, 0, 1)
-    this.debugSetForkY('placement.lowering', THREE.MathUtils.lerp(this.placementTargetForkY, this.forkCarryY, this.easeOutCubic(progress)))
+    const progress = THREE.MathUtils.clamp(this.pickupElapsed / this.duration(0.28), 0, 1)
+    this.setForkY(THREE.MathUtils.lerp(this.placementTargetForkY, this.forkCarryY, this.easeOutCubic(progress)))
     if (progress >= 1) {
       this.setPickupState('idle')
       this.activePlacementSlot = null
@@ -330,46 +356,17 @@ export class Forklift {
     return this.carriedCrate
   }
 
-  getDebugSnapshot(): { pickupState: PickupState; forkY: number; targetForkY: number; forkZ: number; targetForkZ: number; phaseElapsed: number; activeSlot: string; carriedCrate: boolean; crateTransferred: boolean; movementLocked: boolean } {
-    const slot = this.activePlacementSlot
-    return {
-      pickupState: this.pickupState,
-      forkY: this.forkLiftGroup.position.y,
-      targetForkY: this.placementTargetForkY,
-      forkZ: this.forkLiftGroup.position.z,
-      targetForkZ: this.pickupState === 'placementEngaging' ? -1.18 + this.placementForwardOffset : -1.18,
-      phaseElapsed: this.pickupElapsed,
-      activeSlot: slot ? `${slot.row === 2 ? 'bottom' : slot.row === 1 ? 'middle' : 'top'}-${['left', 'center', 'right'][slot.column]}` : 'none',
-      carriedCrate: this.carriedCrate !== null,
-      crateTransferred: this.crateTransferred,
-      movementLocked: this.isMovementLocked(),
-    }
-  }
-
-  private debugSetForkY(source: string, value: number): void {
-    const previousY = this.forkLiftGroup.position.y
-    if (this.debugForkWriterFrame === this.debugFrame && this.debugForkWriter !== source) {
-      console.warn('[FORK CONFLICT]', {
-        frame: this.debugFrame,
-        writerA: this.debugForkWriter,
-        writerB: source,
-        pickupState: this.pickupState,
-        yBefore: previousY,
-        yAfterB: value,
-      })
-    }
-    this.debugForkWriterFrame = this.debugFrame
-    this.debugForkWriter = source
-    this.forkLiftGroup.position.y = value
-  }
-
   private setPickupState(nextState: PickupState): void {
     if (this.pickupState === nextState) return
-    const previousState = this.pickupState
     this.pickupState = nextState
-    const isPlacementTransition = previousState.startsWith('placement') || nextState.startsWith('placement')
-    if (isPlacementTransition) console.info(`[PLACEMENT] ${previousState} -> ${nextState}`)
-    else if (previousState !== 'idle' || nextState !== 'idle') console.info(`[PICKUP] ${previousState} -> ${nextState}`)
+  }
+
+  private duration(baseDuration: number): number {
+    return baseDuration * (this.isUpgraded() ? this.upgradedAnimationDurationScale : this.baseAnimationDurationScale)
+  }
+
+  private setForkY(value: number): void {
+    this.forkLiftGroup.position.y = value
   }
 
   private easeInOutCubic(value: number): number {

@@ -1,19 +1,26 @@
 import * as THREE from 'three'
 import type { StaticCollider } from './Collision'
 
-/** Small, non-interactive service/upgrade placeholder for the left side of the stage. */
+export type UpgradeStationVisualState = 'locked' | 'affordable' | 'purchased'
+
 export class UpgradeStation {
   readonly group = new THREE.Group()
   readonly width = 2.1
   readonly depth = 2.0
+  private visualState: UpgradeStationVisualState = 'locked'
+  private pulseElapsed = 0
+  private readonly padMaterial: THREE.MeshStandardMaterial
+  private readonly indicatorMaterial: THREE.MeshStandardMaterial
+  private readonly chevrons: THREE.Group
 
   constructor() {
-    const pad = new THREE.MeshStandardMaterial({ color: 0x48565c, roughness: 0.86, metalness: 0.12 })
+    this.padMaterial = new THREE.MeshStandardMaterial({ color: 0x48565c, roughness: 0.86, metalness: 0.12 })
     const charcoal = new THREE.MeshStandardMaterial({ color: 0x2b3539, roughness: 0.67, metalness: 0.42 })
     const blue = new THREE.MeshStandardMaterial({ color: 0x427da2, roughness: 0.72, metalness: 0.12 })
     const yellow = new THREE.MeshStandardMaterial({ color: 0xd0aa3c, roughness: 0.7, metalness: 0.12 })
+    this.indicatorMaterial = new THREE.MeshStandardMaterial({ color: 0xf0c84b, roughness: 0.52, metalness: 0.2, emissive: 0x3b2b08, emissiveIntensity: 0.25 })
 
-    this.addBox(this.width, 0.08, this.depth, 0, 0.05, 0, pad)
+    this.addBox(this.width, 0.08, this.depth, 0, 0.05, 0, this.padMaterial)
     this.addBox(1.78, 0.035, 0.08, 0, 0.11, -0.78, yellow)
     this.addBox(1.78, 0.035, 0.08, 0, 0.11, 0.78, yellow)
     this.addBox(0.08, 0.035, 1.56, -0.85, 0.11, 0, yellow)
@@ -25,6 +32,36 @@ export class UpgradeStation {
     this.addBox(0.11, 0.66, 0.11, 0.72, 0.43, -0.54, charcoal)
     this.addBox(0.52, 0.1, 0.11, 0.72, 0.72, -0.54, yellow)
     this.addBox(0.1, 0.42, 0.11, 0.53, 0.88, -0.54, yellow)
+    this.chevrons = new THREE.Group()
+    for (const z of [-0.2, 0.15]) {
+      const chevron = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 0.38), this.indicatorMaterial)
+      chevron.rotation.y = Math.PI / 4
+      chevron.position.set(0, 1.62, z)
+      this.chevrons.add(chevron)
+    }
+    this.chevrons.visible = false
+    this.group.add(this.chevrons)
+  }
+
+  setVisualState(state: UpgradeStationVisualState): void {
+    if (this.visualState === state) return
+    this.visualState = state
+    this.chevrons.visible = state === 'affordable'
+    this.padMaterial.color.setHex(state === 'purchased' ? 0x3d6861 : state === 'affordable' ? 0x52676a : 0x48565c)
+    this.indicatorMaterial.color.setHex(state === 'purchased' ? 0x55c3a4 : 0xf0c84b)
+    this.indicatorMaterial.emissiveIntensity = state === 'purchased' ? 0.42 : state === 'affordable' ? 0.7 : 0.25
+  }
+
+  update(deltaTime: number): void {
+    if (this.visualState !== 'affordable') return
+    this.pulseElapsed += deltaTime
+    const pulse = 0.72 + Math.sin(this.pulseElapsed * 5.2) * 0.2
+    this.indicatorMaterial.emissiveIntensity = pulse
+    this.chevrons.position.y = Math.sin(this.pulseElapsed * 4.2) * 0.04
+  }
+
+  getInteractionPosition(target: THREE.Vector3): THREE.Vector3 {
+    return this.group.getWorldPosition(target)
   }
 
   getCollider(): StaticCollider {
