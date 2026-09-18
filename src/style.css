@@ -99,10 +99,37 @@ body {
   animation: reward-rise 850ms ease-out forwards;
 }
 
+.upgrade-feedback {
+  position: absolute;
+  z-index: 4;
+  padding: 5px 8px;
+  border: 1px solid rgb(255 225 138 / 42%);
+  border-radius: 6px;
+  background: rgb(24 31 33 / 82%);
+  color: #ffe18a;
+  font: 800 clamp(12px, 3.2vw, 14px)/1 system-ui, sans-serif;
+  letter-spacing: .06em;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 60%);
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+}
+
+.upgrade-feedback.is-visible {
+  animation: upgrade-feedback-life 2000ms ease-out forwards;
+}
+
 @keyframes reward-rise {
   0% { opacity: 0; transform: translateY(8px) scale(.92); }
   18% { opacity: 1; transform: translateY(0) scale(1); }
   100% { opacity: 0; transform: translateY(-22px) scale(1.03); }
+}
+
+@keyframes upgrade-feedback-life {
+  0% { opacity: 0; transform: translate(-50%, -50%) translateY(8px) scale(.92); }
+  8% { opacity: 1; transform: translate(-50%, -50%) translateY(0) scale(1); }
+  70% { opacity: 1; transform: translate(-50%, -50%) translateY(-8px) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -50%) translateY(-16px) scale(1); }
 }
 
 .joystick-zone {

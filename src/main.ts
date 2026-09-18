@@ -23,7 +23,11 @@ moneyHud.innerHTML = '<span class="money-coin">$</span><span class="money-value"
 const moneyValue = moneyHud.querySelector<HTMLSpanElement>('.money-value')!
 const rewardFeedback = document.createElement('div')
 rewardFeedback.className = 'reward-feedback'
-playableFrame.append(moneyHud, rewardFeedback)
+const upgradeFeedback = document.createElement('div')
+upgradeFeedback.className = 'upgrade-feedback'
+upgradeFeedback.textContent = 'SPEED UPGRADED'
+upgradeFeedback.hidden = true
+playableFrame.append(moneyHud, rewardFeedback, upgradeFeedback)
 
 playableShell.appendChild(playableFrame)
 app.appendChild(playableShell)
@@ -93,8 +97,11 @@ const audio = new AudioController()
 const upgradeCost = 30
 const upgradeInteractionRadius = 1.45
 const stationWorldPosition = new THREE.Vector3()
+const upgradeFeedbackWorldPosition = new THREE.Vector3()
+const upgradeFeedbackProjectedPosition = new THREE.Vector3()
 let displayedBalance = 0
 let rewardFeedbackTimeout = 0
+let upgradeFeedbackStartedAt = 0
 
 const pressedKeys = new Set<string>()
 const input: VehicleInput = { moveX: 0, moveY: 0 }
@@ -256,6 +263,36 @@ function showReward(amount: number): void {
   rewardFeedbackTimeout = window.setTimeout(() => rewardFeedback.classList.remove('is-visible'), 850)
 }
 
+function showUpgradeFeedback(now: number): void {
+  upgradeFeedbackStartedAt = now
+  upgradeFeedback.hidden = false
+  upgradeFeedback.classList.remove('is-visible')
+  void upgradeFeedback.offsetWidth
+  upgradeFeedback.classList.add('is-visible')
+}
+
+function updateUpgradeFeedback(now: number): void {
+  if (upgradeFeedback.hidden) return
+  if (now - upgradeFeedbackStartedAt >= 2000) {
+    upgradeFeedback.hidden = true
+    upgradeFeedback.classList.remove('is-visible')
+    return
+  }
+
+  forklift.group.getWorldPosition(upgradeFeedbackWorldPosition)
+  upgradeFeedbackWorldPosition.y += 2.15
+  upgradeFeedbackProjectedPosition.copy(upgradeFeedbackWorldPosition).project(camera)
+  const frameRect = playableFrame.getBoundingClientRect()
+  const halfWidth = upgradeFeedback.offsetWidth / 2
+  const halfHeight = upgradeFeedback.offsetHeight / 2
+  const projectedX = (upgradeFeedbackProjectedPosition.x + 1) * 0.5 * frameRect.width
+  const projectedY = (1 - upgradeFeedbackProjectedPosition.y) * 0.5 * frameRect.height
+  const clampedX = THREE.MathUtils.clamp(projectedX, halfWidth + 6, frameRect.width - halfWidth - 6)
+  const clampedY = THREE.MathUtils.clamp(projectedY, halfHeight + 6, frameRect.height - halfHeight - 6)
+  upgradeFeedback.style.left = `${clampedX}px`
+  upgradeFeedback.style.top = `${clampedY}px`
+}
+
 function updateUpgrade(deltaTime: number): void {
   if (forklift.isUpgraded()) {
     upgradeStation.setVisualState('purchased')
@@ -274,10 +311,8 @@ function updateUpgrade(deltaTime: number): void {
       return
     }
     upgradeStation.setVisualState('purchased')
-    rewardFeedback.textContent = 'LV 2'
-    rewardFeedback.classList.remove('is-visible')
-    void rewardFeedback.offsetWidth
-    rewardFeedback.classList.add('is-visible')
+    showUpgradeFeedback(performance.now())
+    audio.playUpgrade()
   }
 }
 
@@ -314,6 +349,7 @@ function frame(now: number): void {
   }
   updateUpgrade(deltaTime)
   updateEconomyHud(deltaTime)
+  updateUpgradeFeedback(now)
 
   renderer.render(scene, camera)
 }

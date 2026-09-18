@@ -39,6 +39,14 @@ export class AudioController {
     this.playTone(now + 0.075, 0.22, 1160, 1080, 0.42, 'triangle')
   }
 
+  playUpgrade(): void {
+    if (!this.canPlay()) return
+    const now = this.context!.currentTime
+    this.playTone(now, 0.08, 160, 110, 0.42, 'triangle')
+    this.playTone(now + 0.025, 0.23, 300, 700, 0.44, 'sine')
+    this.playTone(now + 0.18, 0.16, 950, 1200, 0.36, 'sine')
+  }
+
   private canPlay(): boolean {
     return this.enabled && !document.hidden && this.context?.state === 'running' && this.masterGain !== null
   }
