@@ -24,6 +24,8 @@ export class StorageRack {
   private wrongFeedbackCooldown = 0
   private wrongFeedbackRemaining = 0
   private wrongFeedbackSlot: RackSlot | null = null
+  private placementPulseRemaining = 0
+  private placementPulseSlot: RackSlot | null = null
 
   constructor() {
     const steel = new THREE.MeshStandardMaterial({ color: 0x29353a, roughness: 0.55, metalness: 0.72 })
@@ -137,6 +139,19 @@ export class StorageRack {
     this.wrongFeedbackCooldown = Math.max(0, this.wrongFeedbackCooldown - deltaTime)
     this.wrongFeedbackRemaining = Math.max(0, this.wrongFeedbackRemaining - deltaTime)
     if (this.wrongFeedbackRemaining === 0) this.wrongFeedbackSlot = null
+    this.placementPulseRemaining = Math.max(0, this.placementPulseRemaining - deltaTime)
+    if (this.placementPulseRemaining === 0) this.placementPulseSlot = null
+  }
+
+  triggerPlacementSuccess(slot: RackSlot): void {
+    this.placementPulseSlot = slot
+    this.placementPulseRemaining = 0.36
+  }
+
+  applyPlacementSuccessPulse(): void {
+    if (!this.placementPulseSlot || this.placementPulseRemaining <= 0) return
+    const strength = 0.32 + (this.placementPulseRemaining / 0.36) * 0.58
+    this.setSlotHighlight(this.placementPulseSlot, strength)
   }
 
   isWrongFeedbackActive(slot: RackSlot): boolean {

@@ -70,6 +70,45 @@ body {
   pointer-events: none;
 }
 
+.progress-hud {
+  position: absolute;
+  z-index: 3;
+  top: 14px;
+  right: 14px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 9px;
+  border: 1px solid rgb(255 255 255 / 18%);
+  border-radius: 999px;
+  background: rgb(24 31 33 / 72%);
+  color: #f1f3e8;
+  font: 700 clamp(13px, 3.4vw, 17px)/1 system-ui, sans-serif;
+  pointer-events: none;
+  transform-origin: center;
+}
+
+.progress-hud.is-pulsing {
+  animation: progress-pulse 300ms ease-out;
+}
+
+.progress-crate-icon {
+  position: relative;
+  display: block;
+  width: 15px;
+  height: 13px;
+  border: 2px solid #d9c39b;
+  border-radius: 2px;
+  box-sizing: border-box;
+}
+
+.progress-crate-icon::after {
+  position: absolute;
+  inset: 2px 5px 2px 5px;
+  border-right: 1px solid #d9c39b;
+  content: '';
+}
+
 .money-coin {
   display: grid;
   width: 21px;
@@ -115,6 +154,54 @@ body {
   white-space: nowrap;
 }
 
+.joystick-tutorial {
+  position: absolute;
+  z-index: 3;
+  left: 86px;
+  bottom: 138px;
+  width: 62px;
+  height: 62px;
+  border: 2px solid rgb(255 255 255 / 48%);
+  border-radius: 50%;
+  opacity: .72;
+  pointer-events: none;
+  animation: joystick-guide 2.1s ease-in-out infinite;
+}
+
+.joystick-tutorial-finger {
+  position: absolute;
+  top: 18px;
+  left: 24px;
+  width: 15px;
+  height: 20px;
+  border: 2px solid rgb(255 255 255 / 82%);
+  border-radius: 10px;
+  background: rgb(255 255 255 / 30%);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 18%);
+}
+
+.tutorial-world-cue {
+  position: absolute;
+  z-index: 3;
+  width: 16px;
+  height: 16px;
+  border: 3px solid #fff0a8;
+  border-left-color: transparent;
+  border-top-color: transparent;
+  border-radius: 3px;
+  box-sizing: border-box;
+  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 42%));
+  pointer-events: none;
+  transform: translate(-50%, -50%) rotate(45deg);
+  animation: cue-bob 900ms ease-in-out infinite;
+}
+
+.tutorial-world-cue.rack-cue {
+  border-color: #fff6cf;
+  border-left-color: transparent;
+  border-top-color: transparent;
+}
+
 .upgrade-feedback.is-visible {
   animation: upgrade-feedback-life 2000ms ease-out forwards;
 }
@@ -123,6 +210,24 @@ body {
   0% { opacity: 0; transform: translateY(8px) scale(.92); }
   18% { opacity: 1; transform: translateY(0) scale(1); }
   100% { opacity: 0; transform: translateY(-22px) scale(1.03); }
+}
+
+@keyframes progress-pulse {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+
+@keyframes joystick-guide {
+  0%, 100% { transform: translate(0, 0); opacity: .55; }
+  24% { transform: translate(0, -13px); opacity: .86; }
+  48% { transform: translate(0, 0); opacity: .72; }
+  72% { transform: translate(13px, 0); opacity: .86; }
+}
+
+@keyframes cue-bob {
+  0%, 100% { margin-top: 0; opacity: .68; }
+  50% { margin-top: -6px; opacity: 1; }
 }
 
 @keyframes upgrade-feedback-life {

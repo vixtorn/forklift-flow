@@ -27,7 +27,20 @@ const upgradeFeedback = document.createElement('div')
 upgradeFeedback.className = 'upgrade-feedback'
 upgradeFeedback.textContent = 'SPEED UPGRADED'
 upgradeFeedback.hidden = true
-playableFrame.append(moneyHud, rewardFeedback, upgradeFeedback)
+const joystickHint = document.createElement('div')
+joystickHint.className = 'joystick-tutorial'
+joystickHint.innerHTML = '<span class="joystick-tutorial-finger"></span>'
+const firstCrateCue = document.createElement('div')
+firstCrateCue.className = 'tutorial-world-cue crate-cue'
+firstCrateCue.hidden = true
+const firstRackCue = document.createElement('div')
+firstRackCue.className = 'tutorial-world-cue rack-cue'
+firstRackCue.hidden = true
+const progressHud = document.createElement('div')
+progressHud.className = 'progress-hud'
+progressHud.innerHTML = '<span class="progress-crate-icon"></span><span class="progress-value">0 / 9</span>'
+const progressValue = progressHud.querySelector<HTMLSpanElement>('.progress-value')!
+playableFrame.append(moneyHud, progressHud, rewardFeedback, upgradeFeedback, joystickHint, firstCrateCue, firstRackCue)
 
 playableShell.appendChild(playableFrame)
 app.appendChild(playableShell)
@@ -98,10 +111,18 @@ const upgradeCost = 30
 const upgradeInteractionRadius = 1.45
 const stationWorldPosition = new THREE.Vector3()
 const upgradeFeedbackWorldPosition = new THREE.Vector3()
-const upgradeFeedbackProjectedPosition = new THREE.Vector3()
+const tutorialWorldPosition = new THREE.Vector3()
+const tutorialProjectedPosition = new THREE.Vector3()
 let displayedBalance = 0
 let rewardFeedbackTimeout = 0
 let upgradeFeedbackStartedAt = 0
+let lastProgress = 0
+let progressPulseTimeout = 0
+const tutorialState = {
+  hasMoved: false,
+  hasPickedFirstCrate: false,
+  hasPlacedFirstCrate: false,
+}
 
 const pressedKeys = new Set<string>()
 const input: VehicleInput = { moveX: 0, moveY: 0 }
@@ -192,6 +213,19 @@ function resize(): void {
   configureCamera(width, height)
 }
 
+function positionWorldElement(element: HTMLElement, worldPosition: THREE.Vector3, verticalOffset: number): void {
+  tutorialProjectedPosition.copy(worldPosition)
+  tutorialProjectedPosition.y += verticalOffset
+  tutorialProjectedPosition.project(camera)
+  const frameRect = playableFrame.getBoundingClientRect()
+  const halfWidth = element.offsetWidth / 2
+  const halfHeight = element.offsetHeight / 2
+  const projectedX = (tutorialProjectedPosition.x + 1) * 0.5 * frameRect.width
+  const projectedY = (1 - tutorialProjectedPosition.y) * 0.5 * frameRect.height
+  element.style.left = `${THREE.MathUtils.clamp(projectedX, halfWidth + 6, frameRect.width - halfWidth - 6)}px`
+  element.style.top = `${THREE.MathUtils.clamp(projectedY, halfHeight + 6, frameRect.height - halfHeight - 6)}px`
+}
+
 function updatePickupFeedback(): void {
   const waitingCrate = conveyor.getWaitingCrate()
   if (!waitingCrate || forklift.hasCarriedCrate() || forklift.pickupAnimationState !== 'idle') return
@@ -217,6 +251,7 @@ function updatePickupFeedback(): void {
 function updateRackInteraction(now: number, deltaTime: number): void {
   storageRack.update(deltaTime)
   storageRack.clearHighlights()
+  storageRack.applyPlacementSuccessPulse()
   const carriedCrate = forklift.getCarriedCrate()
   if (!carriedCrate || forklift.pickupAnimationState !== 'carrying') return
 
@@ -280,17 +315,47 @@ function updateUpgradeFeedback(now: number): void {
   }
 
   forklift.group.getWorldPosition(upgradeFeedbackWorldPosition)
-  upgradeFeedbackWorldPosition.y += 2.15
-  upgradeFeedbackProjectedPosition.copy(upgradeFeedbackWorldPosition).project(camera)
-  const frameRect = playableFrame.getBoundingClientRect()
-  const halfWidth = upgradeFeedback.offsetWidth / 2
-  const halfHeight = upgradeFeedback.offsetHeight / 2
-  const projectedX = (upgradeFeedbackProjectedPosition.x + 1) * 0.5 * frameRect.width
-  const projectedY = (1 - upgradeFeedbackProjectedPosition.y) * 0.5 * frameRect.height
-  const clampedX = THREE.MathUtils.clamp(projectedX, halfWidth + 6, frameRect.width - halfWidth - 6)
-  const clampedY = THREE.MathUtils.clamp(projectedY, halfHeight + 6, frameRect.height - halfHeight - 6)
-  upgradeFeedback.style.left = `${clampedX}px`
-  upgradeFeedback.style.top = `${clampedY}px`
+  positionWorldElement(upgradeFeedback, upgradeFeedbackWorldPosition, 2.15)
+}
+
+function pulseProgressHud(): void {
+  progressHud.classList.remove('is-pulsing')
+  void progressHud.offsetWidth
+  progressHud.classList.add('is-pulsing')
+  window.clearTimeout(progressPulseTimeout)
+  progressPulseTimeout = window.setTimeout(() => progressHud.classList.remove('is-pulsing'), 300)
+}
+
+function updateTutorialFeedback(): void {
+  if (!tutorialState.hasMoved && Math.hypot(input.moveX, input.moveY) > 0.18) {
+    tutorialState.hasMoved = true
+    joystickHint.hidden = true
+  }
+
+  const waitingCrate = conveyor.getWaitingCrate()
+  const showFirstCrateCue = !tutorialState.hasPickedFirstCrate && waitingCrate !== null && forklift.pickupAnimationState === 'idle'
+  firstCrateCue.hidden = !showFirstCrateCue
+  if (showFirstCrateCue && waitingCrate) {
+    waitingCrate.group.getWorldPosition(tutorialWorldPosition)
+    positionWorldElement(firstCrateCue, tutorialWorldPosition, 1.0)
+  }
+
+  const carriedCrate = forklift.getCarriedCrate()
+  const firstTargetSlot = carriedCrate && !tutorialState.hasPlacedFirstCrate && forklift.pickupAnimationState === 'carrying'
+    ? storageRack.getTargetSlot(carriedCrate.type)
+    : null
+  firstRackCue.hidden = firstTargetSlot === null
+  if (firstTargetSlot) {
+    firstTargetSlot.anchor.getWorldPosition(tutorialWorldPosition)
+    positionWorldElement(firstRackCue, tutorialWorldPosition, 0.42)
+  }
+
+  const storedCount = storageRack.getStoredCount()
+  if (storedCount !== lastProgress) {
+    progressValue.textContent = `${storedCount} / ${storageRack.slots.length}`
+    if (storedCount > lastProgress) pulseProgressHud()
+    lastProgress = storedCount
+  }
 }
 
 function updateUpgrade(deltaTime: number): void {
@@ -337,7 +402,10 @@ function frame(now: number): void {
   conveyor.getWaitingCrate()?.updateInteractionHighlight(now / 1000)
   forklift.update(deltaTime, input, warehouseBounds, staticColliders)
   forklift.updatePickup(deltaTime, conveyor)
-  if (forklift.consumeCompletedPickup()) audio.playPickup()
+  if (forklift.consumeCompletedPickup()) {
+    audio.playPickup()
+    tutorialState.hasPickedFirstCrate = true
+  }
   updateRackInteraction(now, deltaTime)
   forklift.updatePlacement(deltaTime, storageRack)
   const completedPlacement = forklift.consumeCompletedPlacement()
@@ -346,10 +414,13 @@ function frame(now: number): void {
     economy.addReward(reward)
     audio.playDeliveryReward()
     showReward(reward)
+    if (!tutorialState.hasPlacedFirstCrate) tutorialState.hasPlacedFirstCrate = true
+    storageRack.triggerPlacementSuccess(completedPlacement.slot)
   }
   updateUpgrade(deltaTime)
   updateEconomyHud(deltaTime)
   updateUpgradeFeedback(now)
+  updateTutorialFeedback()
 
   renderer.render(scene, camera)
 }
