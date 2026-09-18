@@ -60,6 +60,7 @@ export class Forklift {
   private readonly forkLoweredY = -0.5
   private readonly forkCarryY = 0
   private upgradeLevel = 1
+  private pickupCompleted = false
   private completedPlacement: CompletedPlacement | null = null
   private readonly upgradeAccent: THREE.Object3D
 
@@ -216,6 +217,12 @@ export class Forklift {
     return completedPlacement
   }
 
+  consumeCompletedPickup(): boolean {
+    const pickupCompleted = this.pickupCompleted
+    this.pickupCompleted = false
+    return pickupCompleted
+  }
+
   startPlacement(rack: StorageRack, slot: RackSlot): boolean {
     if (this.pickupState !== 'carrying' || !this.carriedCrate || slot.occupied || !rack.canPlace(this.carriedCrate.type, slot)) return false
     this.setPickupState('placementRaising')
@@ -247,6 +254,7 @@ export class Forklift {
         }
         this.carriedCrate = crate
         this.forkCarryAnchor.attach(crate.group)
+        this.pickupCompleted = true
         this.engagementStartPosition.copy(crate.group.position)
         this.engagementStartQuaternion.copy(crate.group.quaternion)
       }

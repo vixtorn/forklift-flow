@@ -1,0 +1,69 @@
+type OscillatorKind = OscillatorType
+
+/** Small, optional session audio layer for synthesized playable feedback. */
+export class AudioController {
+  private context: AudioContext | null = null
+  private masterGain: GainNode | null = null
+  private enabled = true
+
+  unlock(): void {
+    if (document.hidden) return
+    const AudioContextConstructor = window.AudioContext ?? (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+    if (!AudioContextConstructor) return
+
+    if (!this.context) {
+      this.context = new AudioContextConstructor()
+      this.masterGain = this.context.createGain()
+      this.masterGain.gain.value = 0.24
+      this.masterGain.connect(this.context.destination)
+    }
+
+    if (this.context.state === 'suspended') void this.context.resume().catch(() => undefined)
+  }
+
+  setEnabled(enabled: boolean): void {
+    this.enabled = enabled
+  }
+
+  playPickup(): void {
+    if (!this.canPlay()) return
+    const now = this.context!.currentTime
+    this.playTone(now, 0.11, 175, 125, 0.58, 'triangle')
+    this.playTone(now + 0.018, 0.15, 480, 300, 0.34, 'sine')
+  }
+
+  playDeliveryReward(): void {
+    if (!this.canPlay()) return
+    const now = this.context!.currentTime
+    this.playTone(now, 0.16, 820, 760, 0.48, 'sine')
+    this.playTone(now + 0.075, 0.22, 1160, 1080, 0.42, 'triangle')
+  }
+
+  private canPlay(): boolean {
+    return this.enabled && !document.hidden && this.context?.state === 'running' && this.masterGain !== null
+  }
+
+  private playTone(startTime: number, duration: number, startFrequency: number, endFrequency: number, peakGain: number, type: OscillatorKind): void {
+    const context = this.context
+    const masterGain = this.masterGain
+    if (!context || !masterGain) return
+
+    const oscillator = context.createOscillator()
+    const gain = context.createGain()
+    const endTime = startTime + duration
+    oscillator.type = type
+    oscillator.frequency.setValueAtTime(startFrequency, startTime)
+    oscillator.frequency.exponentialRampToValueAtTime(endFrequency, endTime)
+    gain.gain.setValueAtTime(0.0001, startTime)
+    gain.gain.exponentialRampToValueAtTime(peakGain, startTime + 0.012)
+    gain.gain.exponentialRampToValueAtTime(0.0001, endTime)
+    oscillator.connect(gain)
+    gain.connect(masterGain)
+    oscillator.addEventListener('ended', () => {
+      oscillator.disconnect()
+      gain.disconnect()
+    }, { once: true })
+    oscillator.start(startTime)
+    oscillator.stop(endTime + 0.01)
+  }
+}

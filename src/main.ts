@@ -7,6 +7,7 @@ import { StorageRack } from './game/StorageRack'
 import { Conveyor } from './game/Conveyor'
 import { UpgradeStation } from './game/UpgradeStation'
 import { Economy } from './game/Economy'
+import { AudioController } from './audio/AudioController'
 
 const app = document.querySelector<HTMLDivElement>('#app')!
 
@@ -88,6 +89,7 @@ scene.add(keyLight)
 
 const joystick = new VirtualJoystick(playableFrame)
 const economy = new Economy()
+const audio = new AudioController()
 const upgradeCost = 30
 const upgradeInteractionRadius = 1.45
 const stationWorldPosition = new THREE.Vector3()
@@ -117,8 +119,10 @@ window.addEventListener('keydown', (event) => {
     event.preventDefault()
   }
   pressedKeys.add(event.code)
-
+  audio.unlock()
 })
+
+playableFrame.addEventListener('pointerdown', () => audio.unlock(), { passive: true })
 
 window.addEventListener('keyup', (event) => {
   if (movementKeys.has(event.code)) {
@@ -294,12 +298,14 @@ function frame(now: number): void {
   conveyor.getWaitingCrate()?.updateInteractionHighlight(now / 1000)
   forklift.update(deltaTime, input, warehouseBounds, staticColliders)
   forklift.updatePickup(deltaTime, conveyor)
+  if (forklift.consumeCompletedPickup()) audio.playPickup()
   updateRackInteraction(now, deltaTime)
   forklift.updatePlacement(deltaTime, storageRack)
   const completedPlacement = forklift.consumeCompletedPlacement()
   if (completedPlacement) {
     const reward = completedPlacement.crateType === 'brown' ? 10 : 20
     economy.addReward(reward)
+    audio.playDeliveryReward()
     showReward(reward)
   }
   updateUpgrade(deltaTime)
