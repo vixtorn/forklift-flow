@@ -37,6 +37,10 @@ export class StorageRack {
     for (const y of [0.22, 1.55, 2.88, 4.02]) {
       this.addBox(this.width, 0.16, this.depth, 0, y, 0, shelf)
     }
+    this.addBox(0.42, 0.08, 0.5, -2.15, 0.1, -0.02, steel)
+    this.addBox(0.42, 0.08, 0.5, 2.15, 0.1, -0.02, steel)
+    this.addDiagonalBrace(-1.9, 1.55, -0.43, steel, -1)
+    this.addDiagonalBrace(1.9, 1.55, -0.43, steel, 1)
 
     const slotY = [3.42, 2.09, 0.76]
     const slotX = [-1.56, 0, 1.56]
@@ -179,6 +183,15 @@ export class StorageRack {
     mesh.castShadow = true
     mesh.receiveShadow = true
     this.group.add(mesh)
+  }
+
+  private addDiagonalBrace(x: number, y: number, z: number, material: THREE.Material, direction: number): void {
+    const brace = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.35, 0.08), material)
+    brace.position.set(x, y, z)
+    brace.rotation.z = direction * 0.38
+    brace.castShadow = true
+    brace.receiveShadow = true
+    this.group.add(brace)
   }
 }
 

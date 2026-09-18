@@ -27,6 +27,8 @@ export class Conveyor {
     const belt = new THREE.MeshStandardMaterial({ color: 0x3f4a4e, roughness: 0.92, metalness: 0.06 })
     const steel = new THREE.MeshStandardMaterial({ color: 0x718087, roughness: 0.44, metalness: 0.7 })
     const marker = new THREE.MeshStandardMaterial({ color: 0xb9983a, roughness: 0.7, metalness: 0.12 })
+    const housing = new THREE.MeshStandardMaterial({ color: 0x344247, roughness: 0.68, metalness: 0.48 })
+    const warning = new THREE.MeshStandardMaterial({ color: 0xb28e35, roughness: 0.74, metalness: 0.15 })
 
     this.addBox(this.width, 0.18, this.length, 0, 0.84, 0, belt)
     for (const x of [-this.width / 2, this.width / 2]) this.addBox(0.1, 0.38, this.length + 0.2, x, 1.02, 0, steel)
@@ -34,6 +36,9 @@ export class Conveyor {
     for (const [x, z] of [[-0.48, -1.45], [0.48, -1.45], [-0.48, 1.45], [0.48, 1.45]]) this.addBox(0.14, 0.78, 0.14, x, 0.39, z, charcoal)
     this.addBox(this.width + 0.26, 0.12, 0.3, 0, 0.93, -this.length / 2 - 0.1, steel)
     this.addBox(0.44, 0.04, 0.58, 0, 0.96, -this.length / 2 - 0.34, marker)
+    this.addBox(0.42, 0.56, 0.6, 0.96, 0.55, 0.72, housing)
+    this.addBox(0.16, 0.38, 0.04, 1.18, 0.82, 0.72, warning)
+    this.addBox(0.34, 0.08, 0.44, -0.92, 0.96, 0.5, housing)
     const crateCenterY = 1.38
     this.spawnAnchor.position.set(0, crateCenterY, this.length / 2 - 0.24)
     this.pickupAnchor.position.set(0, crateCenterY, -this.length / 2 - 0.42)

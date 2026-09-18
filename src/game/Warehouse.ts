@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { addBollard, addCardboardBox, addElectricalPanel, addHazardStripeGroup, addPallet, addPipeRun, addSafetyCabinet, addSignPanel, createWarehousePropMaterials } from './WarehouseProps'
 
 // A slightly tighter 10.5 × 13.2 m usable arena within a modest visual floor margin.
 export const warehouseBounds = { minX: -5.25, maxX: 5.25, minZ: -7, maxZ: 6.2 }
@@ -14,6 +15,7 @@ export class Warehouse {
     const wallMaterial = new THREE.MeshStandardMaterial({ color: 0x8c9699, roughness: 0.95 })
     const steelMaterial = new THREE.MeshStandardMaterial({ color: 0x2f3b43, roughness: 0.6, metalness: 0.7 })
     const markingMaterial = new THREE.MeshStandardMaterial({ color: 0xc8b771, roughness: 0.8 })
+    const propMaterials = createWarehousePropMaterials()
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(12.4, 15.6), floorMaterial)
     floor.position.z = -0.3
     floor.rotation.x = -Math.PI / 2
@@ -22,7 +24,8 @@ export class Warehouse {
 
     const backWall = this.addBox(12.4, 6.6, 0.35, 0, 3.3, -8.1, wallMaterial, true)
     const sideWall = this.addBox(0.35, 4.4, 10.5, -6.2, 2.2, -2.85, wallMaterial, true)
-    const lowBackWall = this.addBox(12.4, 2.8, 0.36, 0, 1.4, -8.08, wallMaterial, true)
+    // The visible dollhouse wall keeps its floor junction at Y=0 while covering the upper props.
+    const lowBackWall = this.addBox(12.4, 6.0, 0.36, 0, 3.0, -8.08, wallMaterial, true)
     lowBackWall.visible = false
     this.stageHidden.push(backWall, sideWall)
     this.stageOnly.push(lowBackWall)
@@ -39,6 +42,7 @@ export class Warehouse {
     this.addMarking(-3.1, -3.1, 0.12, 4.2, markingMaterial)
     this.addMarking(-3.1, 3.1, 0.12, 2.8, markingMaterial)
     this.addMarking(3.8, -4.2, 0.12, 3.7, markingMaterial)
+    this.addWarehouseDetails(markingMaterial, propMaterials)
   }
 
   /** Switches to the open dollhouse shell used by the bounded playable stage. */
@@ -51,6 +55,33 @@ export class Warehouse {
     const marking = new THREE.Mesh(new THREE.BoxGeometry(width, 0.012, depth), material)
     marking.position.set(x, 0.01, z)
     this.group.add(marking)
+  }
+
+  private addWarehouseDetails(markingMaterial: THREE.Material, materials: ReturnType<typeof createWarehousePropMaterials>): void {
+    this.addMarking(3.05, 1.35, 0.08, 4.7, markingMaterial)
+    this.addMarking(5.05, 1.35, 0.08, 4.7, markingMaterial)
+    this.addMarking(4.05, -0.82, 1.95, 0.08, markingMaterial)
+    this.addMarking(4.05, 3.52, 1.95, 0.08, markingMaterial)
+    addHazardStripeGroup(this.group, 0, 0.018, -7.02, 7, 0.34, 0.24, materials)
+    addHazardStripeGroup(this.group, -3.85, 0.018, 0.12, 5, 0.24, 0.18, materials)
+
+    addBollard(this.group, -3.1, 0, -5.95, materials)
+    addBollard(this.group, 3.18, 0, 3.9, materials)
+    addBollard(this.group, 5.0, 0, -0.6, materials)
+    addBollard(this.group, -5.0, 0, -0.5, materials)
+
+    addPallet(this.group, -4.7, 0, -7.35, materials)
+    addPallet(this.group, 4.55, 0, -7.35, materials)
+    addCardboardBox(this.group, -4.7, 0.18, -7.35, 0.9, materials)
+    addCardboardBox(this.group, -4.35, 0.18, -7.4, 0.7, materials)
+    addCardboardBox(this.group, 4.55, 0.18, -7.35, 0.82, materials)
+    addCardboardBox(this.group, 4.25, 0.18, -7.25, 0.62, materials)
+
+    addElectricalPanel(this.group, -4.1, 2.75, -7.83, materials)
+    addSafetyCabinet(this.group, 3.35, 1.15, -7.83, materials)
+    addPipeRun(this.group, 2.4, 4.55, -7.84, 3.0, materials)
+    addPipeRun(this.group, -2.5, 5.1, -7.84, 2.1, materials)
+    addSignPanel(this.group, 0.2, 5.0, -7.84, materials)
   }
 
   private addBox(width: number, height: number, depth: number, x: number, y: number, z: number, material: THREE.Material, castsShadow: boolean): THREE.Mesh {

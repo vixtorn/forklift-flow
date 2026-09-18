@@ -19,6 +19,7 @@ export class UpgradeStation {
     const charcoal = new THREE.MeshStandardMaterial({ color: 0x2b3539, roughness: 0.67, metalness: 0.42 })
     const blue = new THREE.MeshStandardMaterial({ color: 0x427da2, roughness: 0.72, metalness: 0.12 })
     const yellow = new THREE.MeshStandardMaterial({ color: 0xd0aa3c, roughness: 0.7, metalness: 0.12 })
+    const detail = new THREE.MeshStandardMaterial({ color: 0x5b686c, roughness: 0.72, metalness: 0.35 })
     this.indicatorMaterial = new THREE.MeshStandardMaterial({ color: 0xf0c84b, roughness: 0.52, metalness: 0.2, emissive: 0x3b2b08, emissiveIntensity: 0.25 })
 
     this.addBox(this.width, 0.08, this.depth, 0, 0.05, 0, this.padMaterial)
@@ -33,6 +34,8 @@ export class UpgradeStation {
     this.addBox(0.11, 0.66, 0.11, 0.72, 0.43, -0.54, charcoal)
     this.addBox(0.52, 0.1, 0.11, 0.72, 0.72, -0.54, yellow)
     this.addBox(0.1, 0.42, 0.11, 0.53, 0.88, -0.54, yellow)
+    this.addBox(0.18, 0.42, 0.2, -0.72, 0.32, 0.42, detail)
+    this.addBox(0.26, 0.05, 0.22, -0.72, 0.56, 0.42, yellow)
     this.chevrons = new THREE.Group()
     for (const z of [-0.2, 0.15]) {
       const chevron = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 0.38), this.indicatorMaterial)
