@@ -5,6 +5,7 @@ export type UpgradeStationVisualState = 'locked' | 'affordable' | 'purchased'
 
 export class UpgradeStation {
   readonly group = new THREE.Group()
+  readonly interactionAnchor = new THREE.Object3D()
   readonly width = 2.1
   readonly depth = 2.0
   private visualState: UpgradeStationVisualState = 'locked'
@@ -41,6 +42,8 @@ export class UpgradeStation {
     }
     this.chevrons.visible = false
     this.group.add(this.chevrons)
+    this.interactionAnchor.position.set(0, 0.12, 0)
+    this.group.add(this.interactionAnchor)
   }
 
   setVisualState(state: UpgradeStationVisualState): void {
@@ -60,16 +63,16 @@ export class UpgradeStation {
     this.chevrons.position.y = Math.sin(this.pulseElapsed * 4.2) * 0.04
   }
 
-  getInteractionPosition(target: THREE.Vector3): THREE.Vector3 {
-    return this.group.getWorldPosition(target)
+  getInteractionWorldPosition(target: THREE.Vector3): THREE.Vector3 {
+    return this.interactionAnchor.getWorldPosition(target)
   }
 
   getCollider(): StaticCollider {
     return {
-      minX: this.group.position.x - this.width / 2,
-      maxX: this.group.position.x + this.width / 2,
-      minZ: this.group.position.z - this.depth / 2,
-      maxZ: this.group.position.z + this.depth / 2,
+      minX: this.group.position.x - 0.31,
+      maxX: this.group.position.x + 0.31,
+      minZ: this.group.position.z + 0.26,
+      maxZ: this.group.position.z + 0.64,
     }
   }
 

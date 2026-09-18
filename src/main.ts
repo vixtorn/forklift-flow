@@ -266,9 +266,13 @@ function updateUpgrade(deltaTime: number): void {
   }
   upgradeStation.update(deltaTime)
   if (forklift.isUpgraded() || !economy.canSpend(upgradeCost) || forklift.hasCarriedCrate() || forklift.pickupAnimationState !== 'idle') return
-  upgradeStation.getInteractionPosition(stationWorldPosition)
+  upgradeStation.getInteractionWorldPosition(stationWorldPosition)
   if (Math.hypot(forklift.group.position.x - stationWorldPosition.x, forklift.group.position.z - stationWorldPosition.z) > upgradeInteractionRadius) return
-  if (economy.spend(upgradeCost) && forklift.upgrade()) {
+  if (economy.spend(upgradeCost)) {
+    if (!forklift.upgrade()) {
+      economy.addReward(upgradeCost)
+      return
+    }
     upgradeStation.setVisualState('purchased')
     rewardFeedback.textContent = 'LV 2'
     rewardFeedback.classList.remove('is-visible')
