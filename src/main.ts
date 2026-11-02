@@ -40,7 +40,21 @@ const progressHud = document.createElement('div')
 progressHud.className = 'progress-hud'
 progressHud.innerHTML = '<span class="progress-crate-icon"></span><span class="progress-value">0 / 9</span>'
 const progressValue = progressHud.querySelector<HTMLSpanElement>('.progress-value')!
-playableFrame.append(moneyHud, progressHud, rewardFeedback, upgradeFeedback, joystickHint, firstCrateCue, firstRackCue)
+const completionCelebration = document.createElement('div')
+completionCelebration.className = 'completion-celebration'
+completionCelebration.innerHTML = '<div class="completion-title">WAREHOUSE COMPLETE!</div><div class="completion-subtitle">9 / 9 DELIVERED</div>'
+completionCelebration.hidden = true
+const endCardOverlay = document.createElement('div')
+endCardOverlay.className = 'end-card-overlay'
+endCardOverlay.hidden = true
+const endCard = document.createElement('section')
+endCard.className = 'end-card'
+endCard.innerHTML = '<div class="end-card-kicker">FORKLIFT FLOW</div><h1>WAREHOUSE COMPLETE</h1><p>9 / 9 DELIVERED</p><p class="end-card-money"></p><div class="end-card-actions"><button class="replay-button" type="button">PLAY AGAIN</button><button class="cta-button" type="button" hidden>VIEW PROJECT</button></div>'
+const endCardMoney = endCard.querySelector<HTMLParagraphElement>('.end-card-money')!
+const replayButton = endCard.querySelector<HTMLButtonElement>('.replay-button')!
+const ctaButton = endCard.querySelector<HTMLButtonElement>('.cta-button')!
+endCardOverlay.appendChild(endCard)
+playableFrame.append(moneyHud, progressHud, rewardFeedback, upgradeFeedback, joystickHint, firstCrateCue, firstRackCue, completionCelebration, endCardOverlay)
 
 playableShell.appendChild(playableFrame)
 app.appendChild(playableShell)
@@ -123,6 +137,11 @@ const tutorialState = {
   hasPickedFirstCrate: false,
   hasPlacedFirstCrate: false,
 }
+type CompletionState = 'playing' | 'completionPending' | 'celebrating' | 'endCard'
+let completionState: CompletionState = 'playing'
+let completionElapsed = 0
+const completionCelebrationDuration = 1.0
+const configuredCtaUrl = (window as Window & { __FORKLIFT_FLOW_CTA__?: string }).__FORKLIFT_FLOW_CTA__?.trim() ?? ''
 
 const pressedKeys = new Set<string>()
 const input: VehicleInput = { moveX: 0, moveY: 0 }
@@ -151,6 +170,19 @@ window.addEventListener('keydown', (event) => {
 })
 
 playableFrame.addEventListener('pointerdown', () => audio.unlock(), { passive: true })
+
+replayButton.addEventListener('click', () => window.location.reload())
+if (configuredCtaUrl) {
+  try {
+    const parsedCtaUrl = new URL(configuredCtaUrl)
+    if ((parsedCtaUrl.protocol === 'http:' || parsedCtaUrl.protocol === 'https:') && configuredCtaUrl.startsWith(`${parsedCtaUrl.protocol}//`)) {
+      ctaButton.hidden = false
+      ctaButton.addEventListener('click', () => window.open(parsedCtaUrl.href, '_blank', 'noopener,noreferrer'))
+    }
+  } catch {
+    // Invalid host configuration leaves the optional CTA hidden.
+  }
+}
 
 window.addEventListener('keyup', (event) => {
   if (movementKeys.has(event.code)) {
@@ -327,6 +359,12 @@ function pulseProgressHud(): void {
 }
 
 function updateTutorialFeedback(): void {
+  if (completionState !== 'playing') {
+    joystickHint.hidden = true
+    firstCrateCue.hidden = true
+    firstRackCue.hidden = true
+    return
+  }
   if (!tutorialState.hasMoved && Math.hypot(input.moveX, input.moveY) > 0.18) {
     tutorialState.hasMoved = true
     joystickHint.hidden = true
@@ -356,6 +394,30 @@ function updateTutorialFeedback(): void {
     if (storedCount > lastProgress) pulseProgressHud()
     lastProgress = storedCount
   }
+}
+
+function startCompletionCelebration(): void {
+  completionState = 'celebrating'
+  completionElapsed = 0
+  completionCelebration.hidden = false
+  audio.playCompletion()
+}
+
+function showEndCard(): void {
+  completionCelebration.hidden = true
+  endCardMoney.textContent = `$${economy.getBalance()} EARNED`
+  endCardOverlay.hidden = false
+  completionState = 'endCard'
+}
+
+function updateCompletion(deltaTime: number): void {
+  if (completionState === 'completionPending') {
+    if (forklift.pickupAnimationState === 'idle') startCompletionCelebration()
+    return
+  }
+  if (completionState !== 'celebrating') return
+  completionElapsed += deltaTime
+  if (completionElapsed >= completionCelebrationDuration) showEndCard()
 }
 
 function updateUpgrade(deltaTime: number): void {
@@ -397,27 +459,31 @@ function frame(now: number): void {
   lastFrameTime = now
 
   updateInput()
-  conveyor.update(deltaTime)
-  updatePickupFeedback()
-  conveyor.getWaitingCrate()?.updateInteractionHighlight(now / 1000)
-  forklift.update(deltaTime, input, warehouseBounds, staticColliders)
-  forklift.updatePickup(deltaTime, conveyor)
-  if (forklift.consumeCompletedPickup()) {
-    audio.playPickup()
-    tutorialState.hasPickedFirstCrate = true
+  if (completionState === 'playing' || completionState === 'completionPending') {
+    conveyor.update(deltaTime)
+    updatePickupFeedback()
+    conveyor.getWaitingCrate()?.updateInteractionHighlight(now / 1000)
+    forklift.update(deltaTime, input, warehouseBounds, staticColliders)
+    forklift.updatePickup(deltaTime, conveyor)
+    if (forklift.consumeCompletedPickup()) {
+      audio.playPickup()
+      tutorialState.hasPickedFirstCrate = true
+    }
+    updateRackInteraction(now, deltaTime)
+    forklift.updatePlacement(deltaTime, storageRack)
+    const completedPlacement = forklift.consumeCompletedPlacement()
+    if (completedPlacement) {
+      const reward = completedPlacement.crateType === 'brown' ? 10 : 20
+      economy.addReward(reward)
+      audio.playDeliveryReward()
+      showReward(reward)
+      if (!tutorialState.hasPlacedFirstCrate) tutorialState.hasPlacedFirstCrate = true
+      storageRack.triggerPlacementSuccess(completedPlacement.slot)
+      if (completionState === 'playing' && storageRack.isFull()) completionState = 'completionPending'
+    }
+    updateUpgrade(deltaTime)
   }
-  updateRackInteraction(now, deltaTime)
-  forklift.updatePlacement(deltaTime, storageRack)
-  const completedPlacement = forklift.consumeCompletedPlacement()
-  if (completedPlacement) {
-    const reward = completedPlacement.crateType === 'brown' ? 10 : 20
-    economy.addReward(reward)
-    audio.playDeliveryReward()
-    showReward(reward)
-    if (!tutorialState.hasPlacedFirstCrate) tutorialState.hasPlacedFirstCrate = true
-    storageRack.triggerPlacementSuccess(completedPlacement.slot)
-  }
-  updateUpgrade(deltaTime)
+  updateCompletion(deltaTime)
   updateEconomyHud(deltaTime)
   updateUpgradeFeedback(now)
   updateTutorialFeedback()
