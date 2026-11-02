@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import './style.css'
+import keyArtUrl from './assets/forklift-flow-key-art.webp'
 import { Forklift, type VehicleInput } from './game/Forklift'
 import { Warehouse, warehouseBounds } from './game/Warehouse'
 import { VirtualJoystick } from './input/VirtualJoystick'
@@ -44,13 +45,16 @@ const completionCelebration = document.createElement('div')
 completionCelebration.className = 'completion-celebration'
 completionCelebration.innerHTML = '<div class="completion-title">WAREHOUSE COMPLETE!</div><div class="completion-subtitle">9 / 9 DELIVERED</div>'
 completionCelebration.hidden = true
+completionCelebration.setAttribute('role', 'status')
 const endCardOverlay = document.createElement('div')
 endCardOverlay.className = 'end-card-overlay'
 endCardOverlay.hidden = true
 const endCard = document.createElement('section')
 endCard.className = 'end-card'
-endCard.innerHTML = '<div class="end-card-kicker">FORKLIFT FLOW</div><h1>WAREHOUSE COMPLETE</h1><p>9 / 9 DELIVERED</p><p class="end-card-money"></p><div class="end-card-actions"><button class="replay-button" type="button">PLAY AGAIN</button><button class="cta-button" type="button" hidden>VIEW PROJECT</button></div>'
-const endCardMoney = endCard.querySelector<HTMLParagraphElement>('.end-card-money')!
+endCard.setAttribute('aria-label', 'Forklift Flow complete')
+endCard.innerHTML = '<div class="end-card-badge"><span class="end-card-badge-check" aria-hidden="true">✓</span><span>9 / 9 COMPLETE</span></div><img class="end-card-art" alt="Forklift Flow warehouse illustration"><div class="end-card-brand">FORKLIFT FLOW</div><div class="end-card-tagline">SORT <span aria-hidden="true">•</span> STACK <span aria-hidden="true">•</span> DELIVER</div><div class="end-card-actions"><button class="cta-button is-primary" type="button" hidden>VIEW PROJECT</button><button class="replay-button is-primary" type="button">PLAY AGAIN</button></div>'
+const endCardArt = endCard.querySelector<HTMLImageElement>('.end-card-art')!
+endCardArt.src = keyArtUrl
 const replayButton = endCard.querySelector<HTMLButtonElement>('.replay-button')!
 const ctaButton = endCard.querySelector<HTMLButtonElement>('.cta-button')!
 endCardOverlay.appendChild(endCard)
@@ -177,6 +181,9 @@ if (configuredCtaUrl) {
     const parsedCtaUrl = new URL(configuredCtaUrl)
     if ((parsedCtaUrl.protocol === 'http:' || parsedCtaUrl.protocol === 'https:') && configuredCtaUrl.startsWith(`${parsedCtaUrl.protocol}//`)) {
       ctaButton.hidden = false
+      ctaButton.classList.add('is-primary')
+      replayButton.classList.remove('is-primary')
+      replayButton.classList.add('is-secondary')
       ctaButton.addEventListener('click', () => window.open(parsedCtaUrl.href, '_blank', 'noopener,noreferrer'))
     }
   } catch {
@@ -358,6 +365,15 @@ function pulseProgressHud(): void {
   progressPulseTimeout = window.setTimeout(() => progressHud.classList.remove('is-pulsing'), 300)
 }
 
+function updateProgressHud(): void {
+  const storedCount = storageRack.getStoredCount()
+  if (storedCount === lastProgress) return
+
+  progressValue.textContent = `${storedCount} / ${storageRack.slots.length}`
+  if (storedCount > lastProgress) pulseProgressHud()
+  lastProgress = storedCount
+}
+
 function updateTutorialFeedback(): void {
   if (completionState !== 'playing') {
     joystickHint.hidden = true
@@ -388,12 +404,6 @@ function updateTutorialFeedback(): void {
     positionWorldElement(firstRackCue, tutorialWorldPosition, 0.42)
   }
 
-  const storedCount = storageRack.getStoredCount()
-  if (storedCount !== lastProgress) {
-    progressValue.textContent = `${storedCount} / ${storageRack.slots.length}`
-    if (storedCount > lastProgress) pulseProgressHud()
-    lastProgress = storedCount
-  }
 }
 
 function startCompletionCelebration(): void {
@@ -405,7 +415,6 @@ function startCompletionCelebration(): void {
 
 function showEndCard(): void {
   completionCelebration.hidden = true
-  endCardMoney.textContent = `$${economy.getBalance()} EARNED`
   endCardOverlay.hidden = false
   completionState = 'endCard'
 }
@@ -484,6 +493,7 @@ function frame(now: number): void {
     updateUpgrade(deltaTime)
   }
   updateCompletion(deltaTime)
+  updateProgressHud()
   updateEconomyHud(deltaTime)
   updateUpgradeFeedback(now)
   updateTutorialFeedback()
