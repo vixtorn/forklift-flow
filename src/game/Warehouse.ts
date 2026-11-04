@@ -11,10 +11,10 @@ export class Warehouse {
   private readonly stageOnly: THREE.Object3D[] = []
 
   constructor() {
-    const floorMaterial = new THREE.MeshStandardMaterial({ color: 0x616b70, roughness: 0.9, metalness: 0.05 })
-    const wallMaterial = new THREE.MeshStandardMaterial({ color: 0x8c9699, roughness: 0.95 })
-    const steelMaterial = new THREE.MeshStandardMaterial({ color: 0x2f3b43, roughness: 0.6, metalness: 0.7 })
-    const markingMaterial = new THREE.MeshStandardMaterial({ color: 0xc8b771, roughness: 0.8 })
+    const floorMaterial = new THREE.MeshStandardMaterial({ color: 0x999e94, roughness: 0.94, metalness: 0.02 })
+    const wallMaterial = new THREE.MeshStandardMaterial({ color: 0xb6baae, roughness: 0.97 })
+    const steelMaterial = new THREE.MeshStandardMaterial({ color: 0x354247, roughness: 0.6, metalness: 0.7 })
+    const markingMaterial = new THREE.MeshStandardMaterial({ color: 0xd7ad45, roughness: 0.82 })
     const propMaterials = createWarehousePropMaterials()
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(12.4, 15.6), floorMaterial)
     floor.position.z = -0.3

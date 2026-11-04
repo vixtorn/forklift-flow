@@ -65,12 +65,12 @@ export class Forklift {
   private readonly upgradeAccent: THREE.Object3D
 
   constructor() {
-    const yellow = new THREE.MeshStandardMaterial({ color: 0xf3b316, roughness: 0.58, metalness: 0.18 })
-    const charcoal = new THREE.MeshStandardMaterial({ color: 0x20272a, roughness: 0.72, metalness: 0.18 })
-    const steel = new THREE.MeshStandardMaterial({ color: 0x69767a, roughness: 0.38, metalness: 0.82 })
+    const yellow = new THREE.MeshStandardMaterial({ color: 0xe7b63f, roughness: 0.58, metalness: 0.18 })
+    const charcoal = new THREE.MeshStandardMaterial({ color: 0x2c383b, roughness: 0.72, metalness: 0.18 })
+    const steel = new THREE.MeshStandardMaterial({ color: 0x72817c, roughness: 0.38, metalness: 0.82 })
     const tire = new THREE.MeshStandardMaterial({ color: 0x16191a, roughness: 0.92 })
     const skin = new THREE.MeshStandardMaterial({ color: 0xe9aa7b, roughness: 0.85 })
-    const uniform = new THREE.MeshStandardMaterial({ color: 0x3d7794, roughness: 0.8 })
+    const uniform = new THREE.MeshStandardMaterial({ color: 0x3f7180, roughness: 0.8 })
     const helmet = new THREE.MeshStandardMaterial({ color: 0xf5d14e, roughness: 0.65 })
     this.addBox(1.72, 0.38, 2.15, 0, 0.68, 0.12, yellow)
     this.addBox(1.52, 0.62, 1.1, 0, 1.05, 0.48, yellow)
@@ -91,7 +91,7 @@ export class Forklift {
     this.group.add(this.forkLiftGroup)
     for (const [x, z] of [[-0.64, -0.12], [0.64, -0.12], [-0.64, 0.92], [0.64, 0.92]]) this.addBox(0.1, 1.55, 0.1, x, 2.18, z, charcoal)
     this.addBox(1.4, 0.11, 1.12, 0, 2.94, 0.4, charcoal)
-    const upgradeAccentMaterial = new THREE.MeshStandardMaterial({ color: 0x4fd1c5, roughness: 0.48, metalness: 0.28, emissive: 0x163a3b, emissiveIntensity: 0.5 })
+    const upgradeAccentMaterial = new THREE.MeshStandardMaterial({ color: 0x4a8584, roughness: 0.48, metalness: 0.28, emissive: 0x163a3b, emissiveIntensity: 0.5 })
     this.upgradeAccent = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.08, 0.12), upgradeAccentMaterial)
     this.upgradeAccent.position.set(0, 1.28, 1.04)
     this.upgradeAccent.visible = false

@@ -28,9 +28,9 @@ export class StorageRack {
   private placementPulseSlot: RackSlot | null = null
 
   constructor() {
-    const steel = new THREE.MeshStandardMaterial({ color: 0x29353a, roughness: 0.55, metalness: 0.72 })
-    const shelf = new THREE.MeshStandardMaterial({ color: 0x647075, roughness: 0.82, metalness: 0.22 })
-    const neutralSlot = new THREE.MeshStandardMaterial({ color: 0x4b575c, roughness: 0.9, metalness: 0.16 })
+    const steel = new THREE.MeshStandardMaterial({ color: 0x354247, roughness: 0.55, metalness: 0.72 })
+    const shelf = new THREE.MeshStandardMaterial({ color: 0x6b7971, roughness: 0.82, metalness: 0.22 })
+    const neutralSlot = new THREE.MeshStandardMaterial({ color: 0x55645f, roughness: 0.9, metalness: 0.16 })
     const accents = [0xb64a43, 0x4d9659, 0x487db6].map((color) => new THREE.MeshStandardMaterial({ color, roughness: 0.72, metalness: 0.12 }))
 
     for (const x of [-this.width / 2 + 0.16, -0.78, 0.78, this.width / 2 - 0.16]) {

@@ -64,13 +64,13 @@ playableShell.appendChild(playableFrame)
 app.appendChild(playableShell)
 
 const scene = new THREE.Scene()
-scene.background = new THREE.Color(0x77818a)
+scene.background = new THREE.Color(0x6c7b79)
 scene.fog = null
 
 const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 60)
 const cameraOffset = new THREE.Vector3()
 const stageTarget = new THREE.Vector3(0, 0, -0.4)
-const stageViewHeight = 40
+const stageViewHeight = 34
 const stageFrustumCenterY = 1.25
 
 const renderer = new THREE.WebGLRenderer({
@@ -107,9 +107,9 @@ forklift.group.position.set(0, 0, 2.1)
 forklift.group.rotation.y = 0.12
 scene.add(forklift.group)
 
-scene.add(new THREE.HemisphereLight(0xdbe6ea, 0x4c5659, 1.8))
+scene.add(new THREE.HemisphereLight(0xf4e4c9, 0x3f504f, 1.8))
 
-const keyLight = new THREE.DirectionalLight(0xfff1d4, 3.1)
+const keyLight = new THREE.DirectionalLight(0xffe6c4, 3.1)
 keyLight.position.set(-7, 13, 8)
 keyLight.castShadow = true
 keyLight.shadow.mapSize.set(1024, 1024)

@@ -17,18 +17,18 @@ export type WarehousePropMaterials = {
 
 export function createWarehousePropMaterials(): WarehousePropMaterials {
   return {
-    steel: new THREE.MeshStandardMaterial({ color: 0x4d5b61, roughness: 0.72, metalness: 0.55 }),
-    darkSteel: new THREE.MeshStandardMaterial({ color: 0x263238, roughness: 0.66, metalness: 0.62 }),
-    hazardYellow: new THREE.MeshStandardMaterial({ color: 0xc5a331, roughness: 0.75, metalness: 0.18 }),
-    hazardBlack: new THREE.MeshStandardMaterial({ color: 0x252a2b, roughness: 0.86, metalness: 0.08 }),
-    wood: new THREE.MeshStandardMaterial({ color: 0x806443, roughness: 0.96, metalness: 0 }),
-    cardboard: new THREE.MeshStandardMaterial({ color: 0x8b7357, roughness: 0.98, metalness: 0 }),
-    safetyRed: new THREE.MeshStandardMaterial({ color: 0x964b43, roughness: 0.8, metalness: 0.08 }),
-    panelGray: new THREE.MeshStandardMaterial({ color: 0x647177, roughness: 0.76, metalness: 0.42 }),
-    panelDark: new THREE.MeshStandardMaterial({ color: 0x222b2e, roughness: 0.84, metalness: 0.22 }),
-    indicatorGreen: new THREE.MeshStandardMaterial({ color: 0x5d9b65, roughness: 0.6, metalness: 0.1, emissive: 0x152719, emissiveIntensity: 0.35 }),
-    indicatorRed: new THREE.MeshStandardMaterial({ color: 0xa84c45, roughness: 0.6, metalness: 0.1, emissive: 0x2b1110, emissiveIntensity: 0.3 }),
-    pipe: new THREE.MeshStandardMaterial({ color: 0x49575b, roughness: 0.62, metalness: 0.62 }),
+    steel: new THREE.MeshStandardMaterial({ color: 0x596967, roughness: 0.72, metalness: 0.55 }),
+    darkSteel: new THREE.MeshStandardMaterial({ color: 0x354247, roughness: 0.66, metalness: 0.62 }),
+    hazardYellow: new THREE.MeshStandardMaterial({ color: 0xe7b63f, roughness: 0.75, metalness: 0.18 }),
+    hazardBlack: new THREE.MeshStandardMaterial({ color: 0x2d3739, roughness: 0.86, metalness: 0.08 }),
+    wood: new THREE.MeshStandardMaterial({ color: 0x956b45, roughness: 0.96, metalness: 0 }),
+    cardboard: new THREE.MeshStandardMaterial({ color: 0x9a7756, roughness: 0.98, metalness: 0 }),
+    safetyRed: new THREE.MeshStandardMaterial({ color: 0xa15b4c, roughness: 0.8, metalness: 0.08 }),
+    panelGray: new THREE.MeshStandardMaterial({ color: 0x75817d, roughness: 0.76, metalness: 0.42 }),
+    panelDark: new THREE.MeshStandardMaterial({ color: 0x303d40, roughness: 0.84, metalness: 0.22 }),
+    indicatorGreen: new THREE.MeshStandardMaterial({ color: 0x5a9870, roughness: 0.6, metalness: 0.1, emissive: 0x152719, emissiveIntensity: 0.35 }),
+    indicatorRed: new THREE.MeshStandardMaterial({ color: 0xb45a4c, roughness: 0.6, metalness: 0.1, emissive: 0x2b1110, emissiveIntensity: 0.3 }),
+    pipe: new THREE.MeshStandardMaterial({ color: 0x526662, roughness: 0.62, metalness: 0.62 }),
   }
 }
 

@@ -15,11 +15,11 @@ export class UpgradeStation {
   private readonly chevrons: THREE.Group
 
   constructor() {
-    this.padMaterial = new THREE.MeshStandardMaterial({ color: 0x48565c, roughness: 0.86, metalness: 0.12 })
-    const charcoal = new THREE.MeshStandardMaterial({ color: 0x2b3539, roughness: 0.67, metalness: 0.42 })
-    const blue = new THREE.MeshStandardMaterial({ color: 0x427da2, roughness: 0.72, metalness: 0.12 })
-    const yellow = new THREE.MeshStandardMaterial({ color: 0xd0aa3c, roughness: 0.7, metalness: 0.12 })
-    const detail = new THREE.MeshStandardMaterial({ color: 0x5b686c, roughness: 0.72, metalness: 0.35 })
+    this.padMaterial = new THREE.MeshStandardMaterial({ color: 0x52615f, roughness: 0.86, metalness: 0.12 })
+    const charcoal = new THREE.MeshStandardMaterial({ color: 0x354247, roughness: 0.67, metalness: 0.42 })
+    const blue = new THREE.MeshStandardMaterial({ color: 0x4a8584, roughness: 0.72, metalness: 0.12 })
+    const yellow = new THREE.MeshStandardMaterial({ color: 0xe7b63f, roughness: 0.7, metalness: 0.12 })
+    const detail = new THREE.MeshStandardMaterial({ color: 0x64736e, roughness: 0.72, metalness: 0.35 })
     this.indicatorMaterial = new THREE.MeshStandardMaterial({ color: 0xf0c84b, roughness: 0.52, metalness: 0.2, emissive: 0x3b2b08, emissiveIntensity: 0.25 })
 
     this.addBox(this.width, 0.08, this.depth, 0, 0.05, 0, this.padMaterial)
@@ -53,7 +53,7 @@ export class UpgradeStation {
     if (this.visualState === state) return
     this.visualState = state
     this.chevrons.visible = state === 'affordable'
-    this.padMaterial.color.setHex(state === 'purchased' ? 0x3d6861 : state === 'affordable' ? 0x52676a : 0x48565c)
+    this.padMaterial.color.setHex(state === 'purchased' ? 0x3f6f67 : state === 'affordable' ? 0x5b7470 : 0x52615f)
     this.indicatorMaterial.color.setHex(state === 'purchased' ? 0x55c3a4 : 0xf0c84b)
     this.indicatorMaterial.emissiveIntensity = state === 'purchased' ? 0.42 : state === 'affordable' ? 0.7 : 0.25
   }

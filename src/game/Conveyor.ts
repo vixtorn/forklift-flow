@@ -23,12 +23,12 @@ export class Conveyor {
   private pickupBlocked = false
 
   constructor() {
-    const charcoal = new THREE.MeshStandardMaterial({ color: 0x252e32, roughness: 0.72, metalness: 0.35 })
-    const belt = new THREE.MeshStandardMaterial({ color: 0x3f4a4e, roughness: 0.92, metalness: 0.06 })
-    const steel = new THREE.MeshStandardMaterial({ color: 0x718087, roughness: 0.44, metalness: 0.7 })
-    const marker = new THREE.MeshStandardMaterial({ color: 0xb9983a, roughness: 0.7, metalness: 0.12 })
-    const housing = new THREE.MeshStandardMaterial({ color: 0x344247, roughness: 0.68, metalness: 0.48 })
-    const warning = new THREE.MeshStandardMaterial({ color: 0xb28e35, roughness: 0.74, metalness: 0.15 })
+    const charcoal = new THREE.MeshStandardMaterial({ color: 0x303d40, roughness: 0.72, metalness: 0.35 })
+    const belt = new THREE.MeshStandardMaterial({ color: 0x465755, roughness: 0.92, metalness: 0.06 })
+    const steel = new THREE.MeshStandardMaterial({ color: 0x86918d, roughness: 0.44, metalness: 0.7 })
+    const marker = new THREE.MeshStandardMaterial({ color: 0xd5a43d, roughness: 0.7, metalness: 0.12 })
+    const housing = new THREE.MeshStandardMaterial({ color: 0x354247, roughness: 0.68, metalness: 0.48 })
+    const warning = new THREE.MeshStandardMaterial({ color: 0xdcaa3d, roughness: 0.74, metalness: 0.15 })
 
     this.addBox(this.width, 0.18, this.length, 0, 0.84, 0, belt)
     for (const x of [-this.width / 2, this.width / 2]) this.addBox(0.1, 0.38, this.length + 0.2, x, 1.02, 0, steel)
