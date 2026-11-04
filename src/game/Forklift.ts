@@ -248,6 +248,7 @@ export class Forklift {
         this.pickupElapsed = 0
         const crate = conveyor.takeWaitingCrate()
         if (!crate) {
+          conveyor.setPickupBlocked(false)
           this.setPickupState('idle')
           this.setForkY(this.forkCarryY)
           return
@@ -327,7 +328,10 @@ export class Forklift {
       if (progress >= 1) {
         crate.group.position.copy(this.placementTargetPosition)
         crate.group.quaternion.copy(this.carryQuaternion)
-        rack.commitPlacement(this.activePlacementSlot, crate)
+        if (!rack.commitPlacement(this.activePlacementSlot, crate)) {
+          this.restorePlacementCrate(crate)
+          return
+        }
         this.completedPlacement = { crateType: crate.type, slot: this.activePlacementSlot }
         this.carriedCrate = null
         this.setPickupState('placementRetracting')
@@ -367,6 +371,21 @@ export class Forklift {
   private setPickupState(nextState: PickupState): void {
     if (this.pickupState === nextState) return
     this.pickupState = nextState
+  }
+
+  private restorePlacementCrate(crate: Crate): void {
+    this.forkCarryAnchor.attach(crate.group)
+    crate.group.position.copy(this.carryPosition)
+    crate.group.quaternion.copy(this.carryQuaternion)
+    crate.setPickupHighlight(0)
+    this.carriedCrate = crate
+    this.activePlacementSlot = null
+    this.placementCrate = null
+    this.crateTransferred = false
+    this.forkLiftGroup.position.z = -1.18
+    this.setForkY(this.forkCarryY)
+    this.pickupElapsed = 0
+    this.setPickupState('carrying')
   }
 
   private duration(baseDuration: number): number {

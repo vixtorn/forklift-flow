@@ -363,6 +363,24 @@ body {
   outline-offset: 2px;
 }
 
+.runtime-notice {
+  position: absolute;
+  z-index: 12;
+  right: 14px;
+  bottom: 18%;
+  left: 14px;
+  padding: 10px 12px;
+  border: 1px solid rgb(255 225 138 / 48%);
+  border-radius: 10px;
+  background: rgb(35 49 51 / 92%);
+  box-sizing: border-box;
+  color: #fff1b0;
+  font: 800 clamp(11px, 3cqw, 14px)/1.2 system-ui, sans-serif;
+  letter-spacing: .08em;
+  pointer-events: none;
+  text-align: center;
+}
+
 @keyframes end-card-in {
   from {
     opacity: 0;

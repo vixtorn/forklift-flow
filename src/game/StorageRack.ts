@@ -158,11 +158,12 @@ export class StorageRack {
     return this.wrongFeedbackSlot === slot && this.wrongFeedbackRemaining > 0
   }
 
-  commitPlacement(slot: RackSlot, crate: Crate): void {
-    if (slot.occupied) return
+  commitPlacement(slot: RackSlot, crate: Crate): boolean {
+    if (!this.canPlace(crate.type, slot)) return false
     crate.group.position.set(0, 0, 0)
     crate.group.quaternion.identity()
     slot.occupied = true
+    return true
   }
 
   attachCrateToSlot(slot: RackSlot, crate: Crate): void {

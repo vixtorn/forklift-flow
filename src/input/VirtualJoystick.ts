@@ -35,6 +35,8 @@ export class VirtualJoystick {
     this.zone.addEventListener('pointercancel', this.release)
     this.zone.addEventListener('lostpointercapture', this.release)
     window.addEventListener('resize', this.reset)
+    window.addEventListener('blur', this.reset)
+    document.addEventListener('visibilitychange', this.reset)
   }
 
   get active(): boolean {
@@ -42,7 +44,7 @@ export class VirtualJoystick {
   }
 
   private onPointerDown = (event: PointerEvent): void => {
-    if (this.activePointerId !== null) return
+    if (document.hidden || this.activePointerId !== null) return
     event.preventDefault()
     const bounds = this.zone.getBoundingClientRect()
     const localX = event.clientX - bounds.left
@@ -82,12 +84,16 @@ export class VirtualJoystick {
     this.input.moveY = -directionY * adjustedMagnitude
   }
 
-  private reset = (): void => {
+  reset = (): void => {
+    const activePointerId = this.activePointerId
     this.activePointerId = null
     this.input.moveX = 0
     this.input.moveY = 0
     this.thumb.style.transform = 'translate3d(0, 0, 0)'
     this.base.classList.remove('is-active')
+    if (activePointerId !== null && this.zone.hasPointerCapture(activePointerId)) {
+      this.zone.releasePointerCapture(activePointerId)
+    }
   }
 
   private clamp(value: number, min: number, max: number): number {

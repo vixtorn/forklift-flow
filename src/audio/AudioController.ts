@@ -7,18 +7,33 @@ export class AudioController {
   private enabled = true
 
   unlock(): void {
-    if (document.hidden) return
+    if (!this.enabled || document.hidden) return
     const AudioContextConstructor = window.AudioContext ?? (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
     if (!AudioContextConstructor) return
 
     if (!this.context) {
-      this.context = new AudioContextConstructor()
-      this.masterGain = this.context.createGain()
-      this.masterGain.gain.value = 0.24
-      this.masterGain.connect(this.context.destination)
+      let createdContext: AudioContext | null = null
+      try {
+        createdContext = new AudioContextConstructor()
+        const masterGain = createdContext.createGain()
+        masterGain.gain.value = 0.24
+        masterGain.connect(createdContext.destination)
+        this.context = createdContext
+        this.masterGain = masterGain
+      } catch {
+        this.enabled = false
+        this.context = null
+        this.masterGain = null
+        if (createdContext) void createdContext.close().catch(() => undefined)
+        return
+      }
     }
 
     if (this.context.state === 'suspended') void this.context.resume().catch(() => undefined)
+  }
+
+  suspend(): void {
+    if (this.context?.state === 'running') void this.context.suspend().catch(() => undefined)
   }
 
   setEnabled(enabled: boolean): void {

@@ -58,7 +58,11 @@ endCardArt.src = keyArtUrl
 const replayButton = endCard.querySelector<HTMLButtonElement>('.replay-button')!
 const ctaButton = endCard.querySelector<HTMLButtonElement>('.cta-button')!
 endCardOverlay.appendChild(endCard)
-playableFrame.append(moneyHud, progressHud, rewardFeedback, upgradeFeedback, joystickHint, firstCrateCue, firstRackCue, completionCelebration, endCardOverlay)
+const runtimeNotice = document.createElement('div')
+runtimeNotice.className = 'runtime-notice'
+runtimeNotice.textContent = 'GRAPHICS PAUSED — RELOAD TO RETRY'
+runtimeNotice.hidden = true
+playableFrame.append(moneyHud, progressHud, rewardFeedback, upgradeFeedback, joystickHint, firstCrateCue, firstRackCue, completionCelebration, endCardOverlay, runtimeNotice)
 
 playableShell.appendChild(playableFrame)
 app.appendChild(playableShell)
@@ -149,6 +153,9 @@ const configuredCtaUrl = (window as Window & { __FORKLIFT_FLOW_CTA__?: string })
 
 const pressedKeys = new Set<string>()
 const input: VehicleInput = { moveX: 0, moveY: 0 }
+let pageVisible = !document.hidden
+let graphicsContextLost = false
+let lastFrameTime = performance.now()
 const pickupWorldPosition = new THREE.Vector3()
 const forwardDirection = new THREE.Vector3()
 const crateDirection = new THREE.Vector3()
@@ -165,10 +172,18 @@ const movementKeys = new Set([
   'ArrowRight',
 ])
 
+function clearActiveInput(): void {
+  pressedKeys.clear()
+  input.moveX = 0
+  input.moveY = 0
+  joystick.reset()
+}
+
 window.addEventListener('keydown', (event) => {
   if (movementKeys.has(event.code)) {
     event.preventDefault()
   }
+  if (!pageVisible || graphicsContextLost) return
   pressedKeys.add(event.code)
   audio.unlock()
 })
@@ -199,10 +214,23 @@ window.addEventListener('keyup', (event) => {
 })
 
 window.addEventListener('blur', () => {
-  pressedKeys.clear()
+  clearActiveInput()
+  audio.suspend()
+})
+
+document.addEventListener('visibilitychange', () => {
+  pageVisible = !document.hidden
+  clearActiveInput()
+  lastFrameTime = performance.now()
+  if (!pageVisible) audio.suspend()
 })
 
 function updateInput(): void {
+  if (!pageVisible || graphicsContextLost) {
+    input.moveX = 0
+    input.moveY = 0
+    return
+  }
   if (joystick.active) {
     input.moveX = joystick.input.moveX
     input.moveY = joystick.input.moveY
@@ -459,16 +487,29 @@ const resizeObserver = new ResizeObserver(() => {
 resizeObserver.observe(playableFrame)
 resize()
 
-let lastFrameTime = performance.now()
+renderer.domElement.addEventListener('webglcontextlost', (event) => {
+  event.preventDefault()
+  graphicsContextLost = true
+  clearActiveInput()
+  runtimeNotice.hidden = false
+  lastFrameTime = performance.now()
+})
+
+renderer.domElement.addEventListener('webglcontextrestored', () => {
+  graphicsContextLost = false
+  runtimeNotice.hidden = true
+  lastFrameTime = performance.now()
+  resize()
+})
 
 function frame(now: number): void {
   requestAnimationFrame(frame)
 
-  const deltaTime = Math.min((now - lastFrameTime) / 1000, 0.05)
+  const deltaTime = pageVisible && !graphicsContextLost ? Math.min((now - lastFrameTime) / 1000, 0.05) : 0
   lastFrameTime = now
 
   updateInput()
-  if (completionState === 'playing' || completionState === 'completionPending') {
+  if (pageVisible && !graphicsContextLost && (completionState === 'playing' || completionState === 'completionPending')) {
     conveyor.update(deltaTime)
     updatePickupFeedback()
     conveyor.getWaitingCrate()?.updateInteractionHighlight(now / 1000)
@@ -492,13 +533,15 @@ function frame(now: number): void {
     }
     updateUpgrade(deltaTime)
   }
-  updateCompletion(deltaTime)
-  updateProgressHud()
-  updateEconomyHud(deltaTime)
-  updateUpgradeFeedback(now)
-  updateTutorialFeedback()
+  if (pageVisible && !graphicsContextLost) {
+    updateCompletion(deltaTime)
+    updateProgressHud()
+    updateEconomyHud(deltaTime)
+    updateUpgradeFeedback(now)
+    updateTutorialFeedback()
+  }
 
-  renderer.render(scene, camera)
+  if (!graphicsContextLost) renderer.render(scene, camera)
 }
 
 frame(lastFrameTime)
